@@ -37,7 +37,7 @@ class Method(object):
             models = []
             for idx in range(self.n_models):
                 critic = RNetwork(wp_id*self.state_dim + len(objs), hidden_dim=self.hidden_size).to(device=self.device)
-                critic.load_state_dict(torch.load(save_dir + '/model_' + str(wp_id) + '_' + str(idx)))
+                critic.load_state_dict(torch.load(save_dir + '/model_' + str(wp_id) + '_' + str(idx), map_location=self.device))
                 models.append(critic)
             self.learned_models.append(models)
 
