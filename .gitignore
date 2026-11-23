@@ -1,2 +1,9 @@
 outputs
-__pycache__repro/hydra_out/
+__pycache__
+repro/hydra_out/
+__pycache__/
+logs/
+# eval pickles written by our own runs (CSV copies live in results*/)
+**/eval_reward.pkl
+**/eval_rewards.pkl
+**/eval_data.pkl
