@@ -76,6 +76,7 @@ def main():
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--out", default=os.path.join(REPO, "results"))
     a = p.parse_args()
+    a.out = os.path.abspath(a.out)  # resolve before chdir into the method's directory
 
     cwd, script, argv, res = spec(a.method, a.task)
     res_path = os.path.join(cwd, res)
