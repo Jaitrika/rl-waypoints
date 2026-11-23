@@ -190,7 +190,7 @@ class evaluate:
         EPOCHS = self.n_eval
 
         total_steps = 0
-        for i_episode in tqdm(range(1, EPOCHS)):
+        for i_episode in tqdm(range(1, EPOCHS+1)):
 
             episode_reward = 0
             done, truncated = False, False
