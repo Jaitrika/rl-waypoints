@@ -158,7 +158,7 @@ class evaluate:
             if self.env == 'Door' and self.use_latch:
                 save_name = self.env + '/with_latch/' + self.run_name
             elif self.env == 'Door' and not self.use_latch:
-                save_name = self.env + 'without_latch/' + self.run_name
+                save_name = self.env + '/without_latch/' + self.run_name
         else:
              save_name = self.env + '/' + self.object + '/' + self.run_name
 
