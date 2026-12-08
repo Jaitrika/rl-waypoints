@@ -1,0 +1,49 @@
+# Door (without latch) with the OpenMANIPULATOR-X (4-DoF, its own gripper), base on the 1.7 cm plate. Run with
+# task=Door_omx. Paper schedule; position-only waypoints, gripper pointing down. Starts from Door_omp's scaled door
+# (0.75, handle stood off 1.5x, lower table: bar at grip height); the OM-X stands 15 cm further forward than the OM-P,
+# so the door is placed further out and turned: at Door_omp's placement the panel swings into the OM-X's base plate
+# after 0.18-0.22 rad (success needs > 0.3). See OMX_PORT.md "Door, NutAssembly, PickPlace on the OM-X".
+name: Door
+
+env:
+  robot: 'OpenManipulatorX'
+  controller: 'default_open_manipulator_x'
+  state_dim: 4
+  use_latch: False
+  wp_steps: 50
+  gripper_steps: 10
+  orientation_hold: False                # the OM-X controller keeps the gripper pointing down
+  env_kwargs:
+    door_scale: 0.75                     # door 0.33 x 0.44 m
+    door_handle_protrusion: 1.5          # handle bar ~10 cm off the panel (was 6 cm at this scale): the gripper housing
+                                         #   is 13 cm wide and must clear the panel while the fingers hold the bar
+    door_table_offset: [-0.06, -0.1175, 0.654]  # lower table: handle bar at ~0.86 m (grip height)
+    door_table_full_size: [0.40, 0.08, 0.05]    # narrow, so it doesn't overlap the robot's stand
+    door_x_range: [0.126, 0.146]         # handle 19-20 cm straight ahead of joint 1 (joint 1 at world x -0.158)
+    door_y_range: [0.008, 0.012]
+    door_rotation: [-1.4708, -1.3708]    # yaw -84..-79 deg: the panel's swing clears the OM-X's base up to the
+                                         #   0.4 rad limit; the handle bar is then 29-35 deg off the radial line (the
+                                         #   OM-X fingers close across that line), still gripped in the scripted check
+    robot_stand_half_size: 0.05
+  workspace:                             # box (as Door_omp), cut to 10-21 cm from joint 1 (reach ring); the pull
+    low:  [-0.20, -0.20, 0.825]          #   ends ~14-15 cm out at ~+28 deg
+    high: [ 0.05,  0.20, 0.905]
+    radial:
+      center: [-0.158, 0.0]
+      r_min: 0.10
+      r_max: 0.21
+
+
+task:
+  action_space: 0.5
+  batch_size: 30
+  epoch_wp: 300
+
+  exploration_epoch: 75
+  ensemble_sampling_epoch: 150
+  averaging_noise_epoch: 250
+  rand_reset_epoch: 250
+
+  save_final_models: True               # evaluate the final models, not an early best-reward snapshot
+
+  num_eval: 100

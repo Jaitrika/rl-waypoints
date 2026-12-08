@@ -61,6 +61,12 @@ def plan_nut(env, obs):
     to_handle = 0.07 * np.array([np.cos(env.nut_rotation), np.sin(env.nut_rotation)])
     handle = np.r_[nut[:2] + to_handle, table + 0.025]
     over_peg = np.r_[peg[:2] + to_handle, table + 0.085]  # nut bottom ~5 cm over the table
+    if type(env.robots[0].robot_model).__name__ == "OpenManipulatorX":
+        # 4-DoF arm: the gripper's yaw follows the bearing from joint 1, so the carried nut turns with the arm and its
+        # handle (gripped, pointing at the robot) stays radially inside the ring: grip 7 cm radially inside the peg
+        axis = env.sim.data.xanchor[env.sim.model.joint_name2id(env.robots[0].robot_model.naming_prefix + "joint1")][:2]
+        u = (peg[:2] - axis) / np.linalg.norm(peg[:2] - axis)
+        over_peg = np.r_[peg[:2] - 0.07 * u, table + 0.085]
     return [(handle, 1.0), (over_peg, -1.0)]
 
 

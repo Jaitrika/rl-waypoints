@@ -45,13 +45,16 @@ torque. rlwp's code is unchanged; the `_omx` configs just name this controller.
 
 ## 2. Task layouts
 
-Configs: `rlwp/cfg/task/Lift_omx.yaml`, `rlwp/cfg/task/Stack_omx.yaml` (paper training schedules, as for Panda / OM-P).
+Configs: `rlwp/cfg/task/{Lift,Stack,PickPlace,NutAssembly,Door}_omx.yaml` (paper training schedules, as for Panda / OM-P).
 The OM-X reaches only ~6–24 cm from its base, and its fingers open across the line from the base, so objects are
 grasped head-on (radially).
 
 | Task | Layout | Waypoint box (world, m) | Scripted 2-waypoint check |
 |---|---|---|---|
 | Lift_omx | 55 mm cube, centre 18–21 cm in front of the base (x 0.01–0.04, y ±0.03; was x ±0.03 = 14–20 cm, see #7) | x [−0.07, 0.05], y ±0.10, z [0.825, 0.905] | 20/20 (lift 7 cm, strict check) |
+| PickPlace_omx (can) | object bin (0.4 scale, 1.5 cm lips) straight ahead, can 16.5–19.3 cm from joint 1; target bin to the left, the can's compartment centre 17 cm out at 70° (since 2026-12-08) | box x [−0.14, 0.05], y [−0.08, 0.21], z [0.825, 0.905], cut to 10–21 cm (reach ring) | 20/20 |
+| NutAssembly_omx | round nut, handle towards the robot, grip point 16–18 cm from joint 1 (ring 7 cm further out); round peg 23 cm out at −55° (3 cm tall), so the grip point is ~16 cm out over it (since 2026-12-08) | box x [−0.12, 0.04], y [−0.17, 0.05], z [0.845, 0.925] (table at 0.82 m), cut to 10–21 cm | 20/20 |
+| Door_omx | Door_omp's scaled door (0.75), handle bar 19–20 cm straight ahead of joint 1 at grip height, door yaw −84…−79° (since 2026-12-08) | box x [−0.20, 0.05], y ±0.20, z [0.825, 0.905], cut to 10–21 cm | 20/20 |
 | Stack_omx | cubeA 55 mm straight ahead, centre 17.5–19.5 cm out (x 0.005–0.025, y −0.03…0; was 12–15 cm, under the start pose); cubeB 65 mm set 17 mm into a recess (modelled as a fixed 65 × 65 × 48 mm block), **17–20 cm from joint 1, x ≥ 0, y −20 … +20 cm (40°–90° to either side)** (since 2026-11-22; was 16–20 cm out, ~50° to the left) | box x [−0.17, 0.03], y ±0.21, z [0.825, 0.905], cut to 10–21 cm from joint 1 (reach ring) | 39/40 (strict check, new area) |
 
 The waypoint boxes come from a reachability grid (`omp_tools/check_omp_workspace.py --robot OpenManipulatorX`, 810
@@ -288,6 +291,44 @@ Still to watch: the gripper touches cubeA before the grasp in 5–14 of 40 episo
 sometimes grazes it (§5.3, P7). The previous model `omx_stack_v3_s0` stays usable with its old landing area through
 `Stack_omx_v3.yaml` (planner: `--config Stack_omx_v3 --run omx_stack_v3_s0`).
 
+### Door, NutAssembly, PickPlace on the OM-X (2026-12-08)
+
+Until now only Lift and Stack had OM-X configs (Door / NutAssembly / PickPlace existed only for the OM-P,
+`*_omp.yaml`, never trained). The OM-X stands 15 cm further forward than the OM-P (base at x −0.17 instead of −0.32)
+but reaches only ~6–24 cm from joint 1 (OM-P ~15–40 cm), and as a 4-DoF arm its gripper yaw follows the bearing from
+the base (the fingers close across the line from joint 1). Each layout starts from the OM-P one, is placed within the
+OM-X's reach and checked with the scripted 2-waypoint check (`check_omp_tasks.py --robot omx`) before training. All
+three use the reach ring (waypoints 10–21 cm from joint 1), the OM-X controller, and `save_final_models`.
+
+| Task | Layout | What had to change beyond the positions | Scripted check |
+|---|---|---|---|
+| PickPlace_omx (can) | object bin (scale 0.4, 1.5 cm lips) straight ahead, the can 16.5–19.3 cm from joint 1; target bin to the left, the can's compartment 17 cm out at 70°; rise-first carry over the lips | **`release_check: 'released'`** (new PickPlace option, default = original): robosuite counts a placed object only when the gripper is also > ~7 cm from its centre. With a 10 cm tall can and the OM-X's last waypoint ending right after the release, the open fingers are still around the can (~1 cm from its centre) even when it stands correctly in the compartment: 0/20 scripted successes. "released" = in its compartment and no longer gripped by both pads. Bin scale 0.3 was tried first: the 4 target markers then overlap and the sampler can't place them | 20/20 |
+| NutAssembly_omx | nut handle towards the robot, grip point 16–18 cm from joint 1, ring 7 cm further out; round peg 23 cm out at −55°, 3 cm tall; rise-first carry over the peg; waypoint z band 2 cm higher (this table is at 0.82 m) | the scripted plan's peg target (`check_omp_tasks.py`): the OM-P holds the gripper's yaw, so its nut keeps its world orientation; the OM-X's gripper turns with joint 1, so the carried handle stays radially inside the ring and the grip point must be 7 cm *radially* inside the peg (OM-P rule unchanged) | 20/20 |
+| Door_omx | Door_omp's door (scale 0.75, handle stood off 1.5×, lower table), handle bar 19–20 cm straight ahead of joint 1, yaw −84…−79° | **door placement**: at Door_omp's placement the panel swings into the OM-X's base plate at 0.18–0.22 rad (success needs > 0.3; the grasp and pull worked). Scanned door yaw / distance: where the bar would be radial the hinge is within 7–10 cm of joint 1 (panel overlaps the robot's stand); with the handle 19–20 cm ahead and yaw −84…−79° the panel clears the base up to the 0.4 rad limit, the bar 29–35° off radial (still gripped). A slower controller was tried first and didn't help (the stall was the collision) | 20/20 |
+
+**Training**: one task at a time with `omp_tools/train_task_detached.sh <TASK> <NAME>` (3 seeds in parallel, one thread
+each, evaluation with 20 optimiser restarts, summary next to the models; it holds a systemd sleep / lid inhibitor while
+it runs, so the laptop lid can be closed). Order: PickPlace (`omx_pickplace`), NutAssembly (`omx_nut`), Door
+(`omx_door`). Results: below as each finishes.
+
+| Task | Run | Evaluation (100 episodes, 20 restarts) |
+|---|---|---|
+| PickPlace_omx | `omx_pickplace_s0-2` (65 min training) | s0 0 %, s1 66 %, s2 82 % by robosuite's check (s0 never learned to release); **partly with the can lying on its side, see below** |
+| NutAssembly_omx | `omx_nut_s0-2` (45 min training) | s0 78 %, s1 96 %, s2 91 % by robosuite's check: **mostly false, see below** |
+| Door_omx | `omx_door_s0-2` (28 min training) | s0 100 %, s1 100 %, s2 100 % |
+
+**What the successes really are** (per-step replays of the best seeds, 8 episodes each, 20 restarts, 2026-12-08):
+
+| Task | Model | Replay | Verdict |
+|---|---|---|---|
+| Door_omx | `omx_door_s0` | 8/8 opened to the 0.40 rad stop. Both pads grip the handle bar (steps 45–49), then waypoint 2 aims at the far edge of the reach (−0.159, 0.20), so the arm yanks at full speed: the door swings 0 → 0.33 rad in 2 steps and slams into its stop while one finger is forced open and the grip slips | **real** (opened by pulling the gripped handle), but a yank, not a controlled pull: on hardware it may slip off or slam a real door |
+| NutAssembly_omx | `omx_nut_s1` | 7/8 counted. The nut ends 14–33 mm off the peg's centre at z ≈ 0.85, i.e. **resting on top of the 3 cm peg**. A nut really dropped around the peg (scripted check) ends 1–2 mm off, flat on the table at z 0.830 | **false**: robosuite's check (nut within 3 cm of the peg, centre < table + 5 cm) was written for the original 13 cm peg; with the 3 cm peg a nut lying on its top passes (like the original Lift check, #1) |
+| PickPlace_omx | `omx_pickplace_s2` | 5/8 counted; in 3 of them the can lies on its side (tilt ~106°) in the compartment; the 3 failures are cans that fell over in the carry | **partly false**: robosuite doesn't require the can to stand |
+
+Fixes (not done yet): NutAssembly: count the nut only when it is around the peg (centre within ~1 cm of the peg, below
+the peg's top) and retrain; PickPlace: require the can upright (e.g. tilt < 20°) and retrain; Door: optional, e.g. a
+smaller waypoint box toward the pull so waypoint 2 can't aim far beyond the door's travel.
+
 ## 4. Seeing it
 
 The policy viewer marks every episode with a coloured, labelled sphere above the scene: grey = running, yellow =
@@ -434,6 +475,9 @@ python omp_tools/check_omp_tasks.py --robot omx         # scripted 2-waypoint ch
 python omp_tools/check_omp_workspace.py --robot OpenManipulatorX   # reachability grid -> waypoint boxes (~10 min)
 omp_tools/train_omp.sh -t Lift_omx  -s "0 1 2" -n omx_lift_v2       # train + evaluate (with the §5.0 fixes)
 omp_tools/train_omp.sh -t Stack_omx -s "0 1 2" -n omx_stack_v4
+setsid nohup omp_tools/train_task_detached.sh PickPlace_omx omx_pickplace > rlwp/logs/omx_pickplace.out 2>&1 < /dev/null &   # one task, lid-safe
+setsid nohup omp_tools/train_task_detached.sh NutAssembly_omx omx_nut > rlwp/logs/omx_nut.out 2>&1 < /dev/null &
+setsid nohup omp_tools/train_task_detached.sh Door_omx omx_door > rlwp/logs/omx_door.out 2>&1 < /dev/null &
 python omp_tools/check_real_success.py --task Stack_omx --runs omx_stack_v4_s1   # real vs false successes
 ```
 

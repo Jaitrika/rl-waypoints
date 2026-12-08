@@ -76,6 +76,11 @@ class PickPlace(SingleArmEnv):
 
         lift_height (float): an object counts as lifted (reward stage) above bin2's z + this height.
 
+        release_check (str): when an object in its target compartment counts as placed. "reach" (original): the
+            gripper is also > ~7 cm from the object's centre (reach reward < 0.6). "released": the object is no longer
+            grasped (not held by both finger pads). For small arms whose last waypoint ends right after the release,
+            next to a tall object (OM-X and the 10 cm can), "reach" can't be met even when the object is placed.
+
         use_camera_obs (bool): if True, every observation includes rendered image(s)
 
         use_object_obs (bool): if True, include object (cube) information in
@@ -205,11 +210,14 @@ class PickPlace(SingleArmEnv):
         bin_scale=1.0,
         bin_wall_height=None,
         lift_height=0.1,
+        release_check="reach",
     ):
         self.obj_type = object_type
         self.bin_scale = bin_scale
         self.bin_wall_height = bin_wall_height
         self.lift_height = lift_height
+        assert release_check in ("reach", "released"), "release_check must be 'reach' or 'released'"
+        self.release_check = release_check
 
         # task settings
         self.single_object_mode = single_object_mode
@@ -812,9 +820,12 @@ class PickPlace(SingleArmEnv):
         for i, obj in enumerate(self.objects):
             obj_str = obj.name
             obj_pos = self.sim.data.body_xpos[self.obj_body_id[obj_str]]
-            dist = np.linalg.norm(gripper_site_pos - obj_pos)
-            r_reach = 1 - np.tanh(10.0 * dist)
-            self.objects_in_bins[i] = int((not self.not_in_bin(obj_pos, i)) and r_reach < 0.6)
+            if self.release_check == "released":
+                away = not self._check_grasp(gripper=self.robots[0].gripper, object_geoms=obj)
+            else:
+                dist = np.linalg.norm(gripper_site_pos - obj_pos)
+                away = 1 - np.tanh(10.0 * dist) < 0.6
+            self.objects_in_bins[i] = int((not self.not_in_bin(obj_pos, i)) and away)
 
         # returns True if a single object is in the correct bin
         if self.single_object_mode in {1, 2}:

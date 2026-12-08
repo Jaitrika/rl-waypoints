@@ -1,0 +1,46 @@
+# PickPlace (can) with the OpenMANIPULATOR-X (4-DoF, its own gripper), base on the 1.7 cm plate. Run with
+# task=PickPlace_omx object=can (train_omp.sh adds object=can). Paper schedule; layout redesigned for the OM-X's reach
+# (~6-24 cm from joint 1 with the gripper down; joint 1 at world x -0.158): object bin straight ahead, target bin to
+# the left, like Stack_omx. See OMX_PORT.md "Door, NutAssembly, PickPlace on the OM-X".
+name: PickPlace
+
+env:
+  robot: 'OpenManipulatorX'
+  controller: 'default_open_manipulator_x'
+  state_dim: 4
+  use_latch: False
+  wp_steps: 50
+  gripper_steps: 15
+  orientation_hold: False                    # the OM-X controller keeps the gripper pointing down
+  lift_first: True                           # rise before moving sideways: carry the can over the bin lips
+  env_kwargs:
+    bin_scale: 0.4                           # bins 0.16 x 0.20 m (as PickPlace_omp; at 0.3 the 4 target markers overlap
+                                             #   and the sampler can't place them), spawn area / compartments scale too
+    bin_wall_height: 0.035                   # 1.5 cm lip above the bin floor (original 8 cm)
+    bin1_pos: [0.02, 0.0, 0.8]               # object bin straight ahead, centre 17.8 cm from joint 1
+    bin2_pos: [-0.061, 0.209, 0.8]           # target bin to the left: the can's compartment centre ~17 cm, ~70 deg
+    lift_height: 0.09                        # lift reward stage: can centre > bin floor + 1 cm (as PickPlace_omp)
+    release_check: 'released'                # placed = in its compartment and no longer grasped (original: gripper also
+                                             #   > 7 cm from the can's centre, impossible right after the release with the
+                                             #   OM-X's short reach and the 10 cm can; the plan's retreat moves away later)
+  workspace:                                 # box around both bins, cut to 10-21 cm from joint 1 (reach ring)
+    low:  [-0.14, -0.08, 0.825]
+    high: [ 0.05,  0.21, 0.905]
+    radial:
+      center: [-0.158, 0.0]
+      r_min: 0.10
+      r_max: 0.21
+
+
+task:
+  action_space: 0.75
+  batch_size: 30
+  epoch_wp: 500
+
+  exploration_epoch: 75
+  ensemble_sampling_epoch: 250
+  averaging_noise_epoch: 400
+  rand_reset_epoch: 400
+  save_final_models: True                    # evaluate the final models, not an early best-reward snapshot
+
+  num_eval: 100

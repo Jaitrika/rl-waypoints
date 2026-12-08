@@ -1,0 +1,45 @@
+# NutAssembly (round nut onto the round peg) with the OpenMANIPULATOR-X (4-DoF, its own gripper), base on the 1.7 cm
+# plate. Run with task=NutAssembly_omx. Paper schedule; layout redesigned for the OM-X's reach (~6-24 cm from joint 1
+# with the gripper down; joint 1 at world x -0.158). The nut is gripped by its handle; with the 4-DoF arm the gripper's
+# yaw follows the bearing from the base, so the ring stays radially outside the grip point while it is carried.
+# See OMX_PORT.md "Door, NutAssembly, PickPlace on the OM-X".
+name: NutAssembly
+
+env:
+  robot: 'OpenManipulatorX'
+  controller: 'default_open_manipulator_x'
+  state_dim: 4
+  use_latch: False
+  wp_steps: 50
+  gripper_steps: 15
+  orientation_hold: False                    # the OM-X controller keeps the gripper pointing down
+  lift_first: True                           # rise before moving sideways: carry the ring over the peg
+  env_kwargs:
+    nut_rotation: 3.14159                    # handle points at the robot (as NutAssembly_omp): reached before the ring
+    nut_x_range: [0.075, 0.095]              # nut centre 23-25 cm from joint 1; its handle grip point 7 cm closer,
+    nut_y_range: [-0.02, 0.02]               #   16-18 cm (the OM-X's best reach)
+    peg_positions: [[0.15, 0.30], [-0.026, -0.188]]  # square peg out of the way (unused); round peg 23 cm from joint 1
+                                             #   at -55 deg: the grip point is then ~16 cm out when the ring is over it
+    peg_height: 0.03                         # peg tops 3 cm above the table (original 13 cm; as NutAssembly_omp)
+    lift_height: 0.075                       # lift reward stage: nut centre > table + 5 cm (as NutAssembly_omp)
+  workspace:                                 # this table is at 0.82 m (others 0.80): z band 2 cm higher than Lift_omx /
+    low:  [-0.12, -0.17, 0.845]              #   Stack_omx; box around handle and peg grip points, cut to 10-21 cm from
+    high: [ 0.04,  0.05, 0.925]              #   joint 1 (reach ring)
+    radial:
+      center: [-0.158, 0.0]
+      r_min: 0.10
+      r_max: 0.21
+
+
+task:
+  action_space: 0.5
+  batch_size: 30
+  epoch_wp: 350
+
+  exploration_epoch: 75
+  ensemble_sampling_epoch: 175
+  averaging_noise_epoch: 300
+  rand_reset_epoch: 300
+  save_final_models: True                    # evaluate the final models, not an early best-reward snapshot
+
+  num_eval: 100
