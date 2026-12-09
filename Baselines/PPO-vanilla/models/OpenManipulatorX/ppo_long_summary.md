@@ -3,14 +3,14 @@
 Low-level actions every step (100 steps per episode), rlwp's environments.
 Original hyperparameters. Stop rule: every 500 episodes the policy mean is evaluated on 50 episodes;
 a run stops at 50% or after 20000 episodes. Budget / final evaluations: 100 episodes, seed 1000+s.
-Queue: omp_tools/run_baselines_queue.sh, code 008805f. Updated 2026-12-09 16:00:15.
+Queue: omp_tools/run_baselines_queue.sh, code 008805f. Updated 2026-12-09 16:18:45.
 
 | task | rlwp: episodes, eval success | PPO (vanilla) run | episodes trained | eval at rlwp's budget | learned (eval >= 50%) at episode | best periodic eval (episode) | last periodic eval | final eval, 100 episodes |
 |---|---|---|---|---|---|---|---|---|
-| Lift | 399, 94% | ppo_long_lift_s0 | 582 | 0% | not yet | 0% (500) | 0% | - |
-|  |  | ppo_long_lift_s1 | 596 | 0% | not yet | 0% (500) | 0% | - |
-|  |  | ppo_long_lift_s2 | 538 | 0% | not yet | 0% (500) | 0% | - |
-| Stack (rel env) | 799, 100% | ppo_long_stack_s0 | 587 | - | not yet | 0% (500) | 0% | - |
-|  |  | ppo_long_stack_s1 | 564 | - | not yet | 0% (500) | 0% | - |
-|  |  | ppo_long_stack_s2 | 546 | - | not yet | 0% (500) | 0% | - |
+| Lift | 399, 94% | ppo_long_lift_s0 | 943 | 0% | not yet | 0% (500) | 0% | - |
+|  |  | ppo_long_lift_s1 | 952 | 0% | not yet | 0% (500) | 0% | - |
+|  |  | ppo_long_lift_s2 | 880 | 0% | not yet | 0% (500) | 0% | - |
+| Stack (rel env) | 799, 100% | ppo_long_stack_s0 | 806 | 0% | not yet | 0% (500) | 0% | - |
+|  |  | ppo_long_stack_s1 | 798 | - | not yet | 0% (500) | 0% | - |
+|  |  | ppo_long_stack_s2 | 798 | - | not yet | 0% (500) | 0% | - |
 
