@@ -106,3 +106,23 @@ def mean_action(ppo_agent, state):
     """deterministic evaluation: the policy's mean action (the original eval.py samples with action_std)"""
     with torch.no_grad():
         return ppo_agent.policy_old.actor(torch.FloatTensor(state)).cpu().numpy().flatten()
+
+
+def eval_policy(env, cfg, ppo_agent, n, object=None):
+    """n episodes with the policy mean (no exploration noise, nothing added to the PPO buffer), the same episode as
+    eval.py --task: (success rate, mean episode reward). Used by main.py --eval_every to stop once the task is learned"""
+    env_name = cfg["name"]
+    succ, rews = [], []
+    for _ in range(n):
+        obs = run_turn(env, cfg["env"], env.reset())
+        ctrl, ok, rew = Controller(cfg), False, 0.0
+        for wp_idx in range(2):
+            state = np.r_[obs["robot0_eef_pos"], get_objs(env_name, obs, object)]
+            wp = target(mean_action(ppo_agent, state), cfg)
+            for _ in range(cfg["env"]["wp_steps"]):
+                obs, r, _, _ = env.step(ctrl.action(wp, wp_idx, obs))
+                rew += r
+                ok = ok or env._check_success()
+        succ.append(ok)
+        rews.append(rew)
+    return float(np.mean(succ)), float(np.mean(rews))

@@ -286,9 +286,23 @@ def train(args):
         writer.add_scalar('reward', episode_reward, i_episode)
         print("Episode: {}, total numsteps: {}, reward: {}, success: {}".format(i_episode, total_numsteps, round(episode_reward, 2), success), flush=True)
 
+        # --task --eval_every N: every N episodes evaluate the policy mean; stop once it reaches --stop_success
+        if cfg is not None and args.eval_every and i_episode % args.eval_every == 0:
+            assert num_waypoints == 2, '--eval_every assumes 2 waypoints'
+            sr, rw = omx.eval_policy(env, cfg, ppo_agent, args.eval_episodes, None if args.object == 'test' else args.object)
+            for k, v in (('eval_episode', i_episode), ('eval_success', sr), ('eval_reward', rw)):
+                save_data.setdefault(k, []).append(v)
+            print("EVAL at episode {}: success {:.0%}, reward {:.2f} ({} episodes, policy mean)".format(i_episode, sr, rw, args.eval_episodes), flush=True)
+            if sr > save_data.get('best_eval_success', -1):
+                save_data['best_eval_success'], save_data['best_eval_episode'] = sr, i_episode
+                ppo_agent.save(save_name + '/models_best')
+            if sr >= args.stop_success:
+                save_data['learned_at'] = i_episode
+                print("LEARNED at episode {}: success {:.0%} >= {:.0%}".format(i_episode, sr, args.stop_success), flush=True)
+
         pickle.dump(save_data, open(save_name + '/data.pkl', 'wb'))
         ppo_agent.save(save_name + '/models')
-        if i_episode == args.num_episodes:
+        if i_episode == args.num_episodes or 'learned_at' in save_data:
             break
 
 
@@ -307,6 +321,9 @@ if __name__ == '__main__':
     p.add_argument('--task', type=str, default=None, help='rlwp task config for the OM-X, e.g. Lift_omx, Stack_omx_rel')
     p.add_argument('--seed', type=int, default=None, help='--task runs: python / numpy / torch seed')
     p.add_argument('--action_std', type=float, default=0.1, help='std of the waypoint distribution (original 0.1)')
+    p.add_argument('--eval_every', type=int, default=0, help='--task runs: evaluate the policy mean every N episodes (0 = never)')
+    p.add_argument('--eval_episodes', type=int, default=50, help='episodes per --eval_every evaluation')
+    p.add_argument('--stop_success', type=float, default=0.8, help='stop training once an evaluation reaches this success rate')
     p.add_argument('--run_num', type=str, default='test')
     p.add_argument('--object', type=str, default='test')
     p.add_argument('--num_wp', type=int, default=None, help='default 5, or 2 with --task (as rlwp)')
