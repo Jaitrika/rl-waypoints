@@ -1,0 +1,285 @@
+<title>OM-X Waypoint Results</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: one reading column (max 1080px); summary table first, then small-multiple charts, then maps. */
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --ink: #1b1f27; --ink-2: #5b6372; --rule: #e1e4ea; --grid: #eceef2;
+  --rlwp: #257de0; --rlwp-band: rgba(37,125,224,.16); --ppo: #f47230; --ppo-band: rgba(244,114,48,.16);
+  --ok: #0f7b3a; --ok-bg: #e3f3e8; --warn: #9a5b00; --warn-bg: #fdf0d9; --bad: #b42323; --bad-bg: #fbe5e5;
+  --cell-off: #e6e8ed; --cell-na: transparent;
+  --f-display: "Space Grotesk", "IBM Plex Sans", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #13161c; --surface: #1b1f27; --ink: #e9ecf1; --ink-2: #9aa3b2; --rule: #2c323d; --grid: #252a33;
+  --rlwp: #338ced; --rlwp-band: rgba(51,140,237,.22); --ppo: #e76624; --ppo-band: rgba(231,102,36,.22);
+  --ok: #5fd08a; --ok-bg: #173323; --warn: #f0b552; --warn-bg: #3a2c12; --bad: #f08080; --bad-bg: #3b1a1a;
+  --cell-off: #2c323d; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #13161c; --surface: #1b1f27; --ink: #e9ecf1; --ink-2: #9aa3b2; --rule: #2c323d; --grid: #252a33;
+  --rlwp: #338ced; --rlwp-band: rgba(51,140,237,.22); --ppo: #e76624; --ppo-band: rgba(231,102,36,.22);
+  --ok: #5fd08a; --ok-bg: #173323; --warn: #f0b552; --warn-bg: #3a2c12; --bad: #f08080; --bad-bg: #3b1a1a;
+  --cell-off: #2c323d; color-scheme: dark; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--f-body); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 32px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 40px; }
+header { display: grid; gap: 8px; }
+.eyebrow { font: 500 12px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+h1 { font: 600 clamp(26px, 4vw, 36px)/1.15 var(--f-display); margin: 0; text-wrap: balance; }
+h2 { font: 600 21px/1.25 var(--f-display); margin: 0; text-wrap: balance; }
+h3 { font: 600 15px/1.3 var(--f-body); margin: 0; }
+p { margin: 0; max-width: 70ch; }
+.lede { color: var(--ink-2); }
+section { display: grid; gap: 16px; min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 16px; min-width: 0; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--rule); vertical-align: middle; white-space: nowrap; }
+th { font: 500 12px/1.2 var(--f-mono); letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); }
+td.num, th.num { text-align: right; font-family: var(--f-mono); font-size: 14px; }
+td .sub { display: block; color: var(--ink-2); font-size: 12.5px; white-space: normal; max-width: 34ch; }
+tr:last-child td { border-bottom: 0; }
+.pill { display: inline-block; font: 500 12.5px/1 var(--f-mono); padding: 4px 7px; border-radius: 999px; margin-right: 4px; }
+.pill.ok { background: var(--ok-bg); color: var(--ok); } .pill.warn { background: var(--warn-bg); color: var(--warn); }
+.pill.bad { background: var(--bad-bg); color: var(--bad); }
+.method { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.seg button { font: 500 13px/1 var(--f-body); color: var(--ink-2); background: transparent; border: 0; padding: 8px 12px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.seg button:focus-visible { outline: 2px solid var(--rlwp); outline-offset: -2px; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.chart { position: relative; display: grid; gap: 6px; }
+.chart .meta { font-size: 12.5px; color: var(--ink-2); }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--ink-2); font: 11px var(--f-mono); }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font: 12px/1.45 var(--f-mono);
+  padding: 6px 8px; border-radius: 6px; white-space: nowrap; z-index: 2; transform: translate(-50%, -110%); }
+.maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.map table { width: auto; }
+.map td, .map th { padding: 0; border: 0; }
+.map th { font: 11px var(--f-mono); color: var(--ink-2); text-transform: none; letter-spacing: 0; padding: 2px 6px; text-align: center; }
+.map td div { width: 30px; height: 26px; margin: 2px; border-radius: 4px; display: grid; place-items: center; font: 12px var(--f-mono); }
+.map td .s { background: var(--rlwp); color: #fff; } .map td .f { background: var(--cell-off); color: var(--ink-2); }
+.map td .n { border: 1px dashed var(--rule); color: var(--ink-2); }
+.map td .t { box-shadow: 0 0 0 2px var(--ink); }
+.big { font: 600 28px/1 var(--f-display); }
+.note { font-size: 13.5px; color: var(--ink-2); }
+ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 75ch; }
+@media (prefers-reduced-motion: no-preference) { .seg button { transition: background .15s, color .15s; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">OpenMANIPULATOR-X · robosuite simulation · branch omx-port</div>
+    <h1 id="h1">rlwp on the OM-X: where the trained models stand</h1>
+    <p class="lede" id="lede">Every model was trained with 3 seeds and evaluated over 100 episodes with random object placement (20 optimiser restarts per waypoint). Success means the strict per-task check held for its hold time, not just a reward threshold.</p>
+  </header>
+
+  <section id="summary">
+    <h2 id="summary-h">Current model per task</h2>
+    <div class="panel tablewrap"><table id="summary-table"></table></div>
+    <p class="note" id="summary-note">Pills are the evaluation success of each seed. Reward is the mean episode reward over the 100 evaluation episodes, averaged over seeds (± spread across seeds). Reward scales differ per task.</p>
+  </section>
+
+  <section id="compare" hidden>
+    <h2>rlwp vs PPO-wp, same environment and episode budget</h2>
+    <div class="panel tablewrap"><table id="compare-table"></table></div>
+    <p class="note" id="compare-note"></p>
+  </section>
+
+  <section id="curves">
+    <div class="controls">
+      <h2>Training curves</h2>
+      <div class="seg" role="group" aria-label="Metric">
+        <button id="m-success" aria-pressed="true">Success rate</button>
+        <button id="m-reward" aria-pressed="false">Episode reward</button>
+      </div>
+    </div>
+    <div class="legend" id="curve-legend"></div>
+    <div class="grid" id="curve-grid"></div>
+    <p class="note">Each line is the mean over 3 seeds of a 25-episode rolling average; the band spans the lowest and highest seed. The dashed line marks where rlwp freezes waypoint 1 and starts learning waypoint 2, which is why its curves jump there.</p>
+  </section>
+
+  <section id="iterations">
+    <h2>How the Stack and Lift models improved</h2>
+    <div class="panel"><div class="chart" id="iter-chart"></div></div>
+    <p class="note">Bars are the mean evaluation success over seeds, dots are the individual seeds. Stack v1 to v4 used absolute waypoints with changing layouts and rewards; <b>rel</b> expresses the grasp relative to cube A and the release relative to the block.</p>
+  </section>
+
+  <section id="maps-sec">
+    <h2>Stack generalization: cube A moved outside its training patch</h2>
+    <p class="lede">The landing block stayed at (5, 17.5) cm while cube A was placed on a 2 cm grid in the robot base frame. The outlined cells are cube A's training patch (x 16.3 to 18.3, y −3 to 0 cm).</p>
+    <div class="maps" id="maps"></div>
+    <p class="note">Filled = stacked in simulation (strict check), grey = failed, dashed = not tested because the cubes would overlap. Relative waypoints fail at x = 20 cm, where the grasp is clipped by the 21 cm reach ring, and at (12, 12), where the cubes are 8.9 cm apart.</p>
+  </section>
+
+  <section>
+    <h2>Notes</h2>
+    <ul class="plain" id="notes">
+      <li>Episodes: Lift 400, Stack 800, NutAssembly 700, PickPlace 1000, Door 600 (2 waypoints, 50 control steps each, 10 Hz).</li>
+      <li>PickPlace has one seed with 0% success, so its 49% mean hides a 66% and an 82% seed. NutAssembly reward is unbounded per step, hence the large reward spread.</li>
+      <li>Lift v2 and Stack rel are the models that ran on the real arm.</li>
+    </ul>
+  </section>
+</div>
+
+<script id="data" type="application/json">__RESULTS__</script>
+<script id="mapdata" type="application/json">__MAPS__</script>
+<script>
+(function () {
+  const groups = JSON.parse(document.getElementById('data').textContent);
+  const maps = JSON.parse(document.getElementById('mapdata').textContent);
+  const byId = Object.fromEntries(groups.map(g => [g.id, g]));
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  const pct = v => (100 * v).toFixed(0) + '%';
+  const pillClass = v => v >= 0.9 ? 'ok' : v >= 0.5 ? 'warn' : 'bad';
+  const hasPPO = groups.some(g => g.method === 'ppo-wp');
+
+  // ---- summary table (current rlwp model per task)
+  const current = ['lift_v2', 'stack_rel', 'nut', 'pickplace', 'door'].map(i => byId[i]).filter(Boolean);
+  const label = { lift_v2: 'Lift v2', stack_rel: 'Stack rel', nut: 'NutAssembly', pickplace: 'PickPlace (can)', door: 'Door (no latch)' };
+  let h = '<thead><tr><th>Task</th><th class="num">Episodes</th><th>Eval success per seed</th><th class="num">Mean success</th><th class="num">Eval reward</th></tr></thead><tbody>';
+  for (const g of current) {
+    const ep = g.seeds[0].train_episodes + 1;
+    h += `<tr><td><b>${label[g.id]}</b><span class="sub">${g.note} · run ${g.name}</span></td><td class="num">${ep}</td><td>${g.seeds.map(s => `<span class="pill ${pillClass(s.eval_success)}">${pct(s.eval_success)}</span>`).join('')}</td><td class="num"><b>${pct(g.eval_success_mean)}</b></td><td class="num">${g.eval_reward_mean.toFixed(1)} ± ${g.eval_reward_sd.toFixed(1)}</td></tr>`;
+  }
+  document.getElementById('summary-table').innerHTML = h + '</tbody>';
+
+  // ---- comparison table (only once PPO-wp results exist)
+  const pairs = [['Lift', 'lift_v2', 'ppo_lift'], ['Stack', 'stack_rel', 'ppo_stack_rel'], ['NutAssembly', 'nut', 'ppo_nut'], ['PickPlace (can)', 'pickplace', 'ppo_pickplace'], ['Door', 'door', 'ppo_door']].filter(p => byId[p[2]]);
+  if (pairs.length) {
+    document.getElementById('compare').hidden = false;
+    let c = '<thead><tr><th>Task</th><th>Method</th><th class="num">Episodes</th><th>Eval success per seed</th><th class="num">Mean success</th><th class="num">Eval reward</th><th class="num">Train success, last 25</th></tr></thead><tbody>';
+    for (const [task, a, b] of pairs) for (const id of [a, b]) {
+      const g = byId[id]; if (!g) continue;
+      const ppo = g.method === 'ppo-wp';
+      const ts = g.train_success ? g.train_success.mean : null;
+      const evs = g.seeds.filter(s => s.eval_success !== undefined);
+      c += `<tr><td>${id === a ? '<b>' + task + '</b>' : ''}</td><td><span class="method"><i class="sw" style="background:var(${ppo ? '--ppo' : '--rlwp'})"></i>${ppo ? 'PPO-wp' : 'rlwp (ours)'}</span></td><td class="num">${g.seeds[0].train_episodes || '-'}</td><td>${evs.map(s => `<span class="pill ${pillClass(s.eval_success)}">${pct(s.eval_success)}</span>`).join('') || '-'}</td><td class="num"><b>${g.eval_success_mean !== undefined ? pct(g.eval_success_mean) : '-'}</b></td><td class="num">${g.eval_reward_mean !== undefined ? g.eval_reward_mean.toFixed(1) + ' ± ' + g.eval_reward_sd.toFixed(1) : '-'}</td><td class="num">${ts ? pct(ts[ts.length - 1]) : '-'}</td></tr>`;
+    }
+    document.getElementById('compare-table').innerHTML = c + '</tbody>';
+    document.getElementById('compare-note').textContent = 'PPO-wp: the paper\'s baseline (Baselines/PPO-waypoints), a PPO policy that maps the start state (gripper and object positions) to both waypoints, run in the identical OM-X environment, controller and waypoint bounds, for the same number of episodes, 3 seeds. Evaluation uses the policy mean, 100 episodes.';
+  }
+
+  // ---- training curves: small multiples, one per task (rlwp current; PPO-wp overlaid when present)
+  const panels = [['Lift', 'lift_v2', 'ppo_lift'], ['Stack (relative)', 'stack_rel', 'ppo_stack_rel'], ['NutAssembly', 'nut', 'ppo_nut'], ['PickPlace (can)', 'pickplace', 'ppo_pickplace'], ['Door', 'door', 'ppo_door'], ['Stack v4 (absolute)', 'stack_v4']];
+  const leg = document.getElementById('curve-legend');
+  leg.innerHTML = '<span><i class="sw" style="background:var(--rlwp)"></i>rlwp (ours)</span>' + (hasPPO ? '<span><i class="sw" style="background:var(--ppo)"></i>PPO-wp baseline</span>' : '') + '<span><svg width="18" height="10" style="width:18px"><line x1="0" y1="5" x2="18" y2="5" stroke="currentColor" stroke-dasharray="3 3"/></svg>waypoint 2 starts</span>';
+  let metric = 'success';
+  const grid = document.getElementById('curve-grid');
+
+  function drawCurves() {
+    grid.innerHTML = '';
+    for (const [title, ...ids] of panels) {
+      const gs = ids.map(i => byId[i]).filter(g => g && g.train_success);
+      if (!gs.length) continue;
+      const box = document.createElement('div'); box.className = 'panel chart';
+      box.innerHTML = `<h3>${title}</h3><div class="meta">${gs.map(g => g.name).join(' vs ')}</div>`;
+      grid.appendChild(box);
+      const W = 320, H = 190, m = { l: 38, r: 10, t: 8, b: 26 };
+      const key = metric === 'success' ? 'train_success' : 'train_reward';
+      const nMax = Math.max(...gs.map(g => g[key].episode[g[key].episode.length - 1]));
+      const yMax = metric === 'success' ? 1 : Math.max(...gs.map(g => Math.max(...g[key].max))) * 1.05;
+      const x = v => m.l + (v / nMax) * (W - m.l - m.r), y = v => H - m.b - (v / yMax) * (H - m.t - m.b);
+      const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${title} training ${metric}` }, box);
+      const ticks = metric === 'success' ? [0, .25, .5, .75, 1] : niceTicks(yMax);
+      for (const t of ticks) {
+        el('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: 'var(--grid)', 'stroke-width': 1 }, svg);
+        el('text', { x: m.l - 6, y: y(t) + 3.5, 'text-anchor': 'end' }, svg).textContent = metric === 'success' ? (t * 100) + '%' : fmt(t);
+      }
+      for (const t of niceTicks(nMax, 4)) el('text', { x: x(t), y: H - 8, 'text-anchor': 'middle' }, svg).textContent = t;
+      const wp = gs.find(g => g.epoch_wp);
+      if (wp) el('line', { x1: x(wp.epoch_wp), x2: x(wp.epoch_wp), y1: m.t, y2: H - m.b, stroke: 'var(--ink-2)', 'stroke-dasharray': '3 3', 'stroke-width': 1 }, svg);
+      for (const g of gs) {
+        const c = g[key], col = g.method === 'ppo-wp' ? 'ppo' : 'rlwp';
+        let band = c.episode.map((e, i) => `${x(e)},${y(c.max[i])}`).join(' ') + ' ' + c.episode.map((e, i) => `${x(e)},${y(c.min[i])}`).reverse().join(' ');
+        el('polygon', { points: band, fill: `var(--${col}-band)`, stroke: 'none' }, svg);
+        el('polyline', { points: c.episode.map((e, i) => `${x(e)},${y(c.mean[i])}`).join(' '), fill: 'none', stroke: `var(--${col})`, 'stroke-width': 2, 'stroke-linejoin': 'round' }, svg);
+      }
+      el('line', { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: 'var(--ink-2)', 'stroke-width': 1 }, svg);
+      // hover: crosshair + tooltip
+      const cross = el('line', { y1: m.t, y2: H - m.b, stroke: 'var(--ink)', 'stroke-width': 1, opacity: 0 }, svg);
+      const dots = gs.map(g => el('circle', { r: 4, fill: `var(--${g.method === 'ppo-wp' ? 'ppo' : 'rlwp'})`, stroke: 'var(--surface)', 'stroke-width': 2, opacity: 0 }, svg));
+      const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; box.appendChild(tip);
+      const hit = el('rect', { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: 'transparent' }, svg);
+      hit.addEventListener('pointermove', ev => {
+        const r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) * W / r.width;
+        const ep = Math.max(1, Math.min(nMax, (sx - m.l) / (W - m.l - m.r) * nMax));
+        cross.setAttribute('x1', x(ep)); cross.setAttribute('x2', x(ep)); cross.setAttribute('opacity', .35);
+        let lines = [`episode ${Math.round(ep)}`];
+        gs.forEach((g, k) => {
+          const c = g[key]; let i = c.episode.findIndex(e => e >= ep); if (i < 0) i = c.episode.length - 1;
+          dots[k].setAttribute('cx', x(c.episode[i])); dots[k].setAttribute('cy', y(c.mean[i])); dots[k].setAttribute('opacity', 1);
+          const v = metric === 'success' ? pct(c.mean[i]) : fmt(c.mean[i]);
+          lines.push(`${g.method === 'ppo-wp' ? 'PPO-wp' : 'rlwp'} ${v}  (seeds ${metric === 'success' ? pct(c.min[i]) : fmt(c.min[i])}–${metric === 'success' ? pct(c.max[i]) : fmt(c.max[i])})`);
+        });
+        tip.innerHTML = lines.join('<br>'); tip.hidden = false;
+        const bx = box.getBoundingClientRect();
+        tip.style.left = Math.min(Math.max(ev.clientX - bx.left, 90), bx.width - 90) + 'px'; tip.style.top = (ev.clientY - bx.top - 8) + 'px';
+      });
+      hit.addEventListener('pointerleave', () => { tip.hidden = true; cross.setAttribute('opacity', 0); dots.forEach(d => d.setAttribute('opacity', 0)); });
+    }
+  }
+  function niceTicks(max, n = 4) { const raw = max / n, p = Math.pow(10, Math.floor(Math.log10(raw))), s = [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= raw); const t = []; for (let v = 0; v <= max + 1e-9; v += s) t.push(+v.toFixed(6)); return t; }
+  function fmt(v) { return v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(0) : v.toFixed(1); }
+  for (const [id, mval] of [['m-success', 'success'], ['m-reward', 'reward']]) document.getElementById(id).addEventListener('click', () => {
+    metric = mval; document.getElementById('m-success').setAttribute('aria-pressed', mval === 'success'); document.getElementById('m-reward').setAttribute('aria-pressed', mval === 'reward'); drawCurves();
+  });
+  drawCurves();
+
+  // ---- iterations: eval success per model version, bars + seed dots
+  (function () {
+    const items = [['Lift v1', 'lift_v1'], ['Lift v2', 'lift_v2'], null, ['Stack v1', 'stack_v1'], ['Stack v3', 'stack_v3'], ['Stack v4', 'stack_v4'], ['Stack rel', 'stack_rel']];
+    if (byId.ppo_lift || byId.ppo_stack_rel) items.push(null, ['PPO-wp Lift', 'ppo_lift'], ['PPO-wp Stack', 'ppo_stack_rel']);
+    const box = document.getElementById('iter-chart');
+    const W = 760, H = 230, m = { l: 44, r: 10, t: 12, b: 34 };
+    const slots = items.length, bw = (W - m.l - m.r) / slots;
+    const y = v => H - m.b - v * (H - m.t - m.b);
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Evaluation success per model version' }, box);
+    for (const t of [0, .25, .5, .75, 1]) { el('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: 'var(--grid)' }, svg); el('text', { x: m.l - 6, y: y(t) + 3.5, 'text-anchor': 'end' }, svg).textContent = (t * 100) + '%'; }
+    const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; box.appendChild(tip);
+    items.forEach((it, k) => {
+      if (!it) return; const g = byId[it[1]]; if (!g || g.eval_success_mean === undefined) return;
+      const cx = m.l + bw * (k + .5), w = Math.min(44, bw * .55), col = g.method === 'ppo-wp' ? 'ppo' : 'rlwp';
+      const top = y(g.eval_success_mean), base = y(0), rr = Math.min(4, (base - top) / 2);
+      const path = base - top > 0.5 ? `M${cx - w / 2},${base} V${top + rr} Q${cx - w / 2},${top} ${cx - w / 2 + rr},${top} H${cx + w / 2 - rr} Q${cx + w / 2},${top} ${cx + w / 2},${top + rr} V${base} Z` : `M${cx - w / 2},${base} h${w} v-1 h-${w} Z`;
+      el('path', { d: path, fill: `var(--${col})`, opacity: .85 }, svg);
+      g.seeds.forEach((s, j) => el('circle', { cx: cx + (j - 1) * 9, cy: y(s.eval_success), r: 4, fill: 'var(--surface)', stroke: 'var(--ink)', 'stroke-width': 1.5 }, svg));
+      el('text', { x: cx, y: top - 7, 'text-anchor': 'middle', style: 'fill:var(--ink)' }, svg).textContent = pct(g.eval_success_mean);
+      el('text', { x: cx, y: H - 12, 'text-anchor': 'middle' }, svg).textContent = it[0];
+      const hit = el('rect', { x: cx - bw / 2, y: m.t, width: bw, height: H - m.t - m.b, fill: 'transparent' }, svg);
+      hit.addEventListener('pointermove', ev => { const bx = box.getBoundingClientRect(); tip.innerHTML = `${it[0]} · ${g.name}<br>${g.seeds.map(s => s.seed.split('_').pop() + ' ' + pct(s.eval_success)).join(' · ')}<br>reward ${g.eval_reward_mean.toFixed(1)}`; tip.hidden = false; tip.style.left = Math.min(Math.max(ev.clientX - bx.left, 110), bx.width - 110) + 'px'; tip.style.top = (ev.clientY - bx.top - 8) + 'px'; });
+      hit.addEventListener('pointerleave', () => tip.hidden = true);
+    });
+    el('line', { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), stroke: 'var(--ink-2)' }, svg);
+  })();
+
+  // ---- generalization maps
+  const mapBox = document.getElementById('maps');
+  for (const [k, title] of [['relative', 'Relative waypoints (omx_stack_rel_s0)'], ['v4', 'Absolute waypoints (omx_stack_v4_s1)']]) {
+    const d = maps[k]; if (!d) continue;
+    const xs = [...new Set(d.results.map(r => r[0]))].sort((a, b) => a - b), ys = [...new Set(d.results.map(r => r[1]))].sort((a, b) => b - a);
+    const res = Object.fromEntries(d.results.map(r => [r[0] + ',' + r[1], r[2]]));
+    const [[x0, x1], [y0, y1]] = d.area;
+    const ok = d.results.filter(r => r[2] === true).length, tested = d.results.filter(r => r[2] !== null).length;
+    let t = '<tr><th>y \\ x</th>' + xs.map(x => `<th>${x}</th>`).join('') + '</tr>';
+    for (const yv of ys) {
+      t += `<tr><th>${yv > 0 ? '+' : ''}${yv}</th>`;
+      for (const xv of xs) { const v = res[xv + ',' + yv], inA = xv >= x0 - .01 && xv <= x1 + .01 && yv >= y0 - .01 && yv <= y1 + .01; const cls = v === null ? 'n' : v ? 's' : 'f'; t += `<td><div class="${cls}${inA ? ' t' : ''}" title="cube A at (${xv}, ${yv}) cm: ${v === null ? 'not tested' : v ? 'stacked' : 'failed'}">${v === null ? '' : v ? '✓' : '·'}</div></td>`; }
+      t += '</tr>';
+    }
+    const div = document.createElement('div'); div.className = 'panel map';
+    div.innerHTML = `<h3>${title}</h3><div style="display:flex;align-items:baseline;gap:8px;margin:6px 0 10px"><span class="big">${ok}/${tested}</span><span class="note">positions stacked</span></div><div class="tablewrap"><table>${t}</table></div>`;
+    mapBox.appendChild(div);
+  }
+})();
+</script>

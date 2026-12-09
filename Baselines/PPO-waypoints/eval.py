@@ -20,11 +20,18 @@ from scipy.spatial.transform import Rotation
 import pickle
 import os, sys
 
+import omx  # OpenMANIPULATOR-X: --task <rlwp task config> (see omx.py); without --task nothing below changes
+
 
 ################################### Training ###################################
 def train(args):
-    save_data = {'episode': [], 'reward': []}
-    if args.object == 'test':
+    save_data = {'episode': [], 'reward': [], 'success': []}
+    cfg = omx.load_task(args.task) if args.task else None
+    if cfg is not None:
+        args.env = cfg['name']
+        omx.set_seed(args.seed)
+        save_name = omx.save_dir(cfg, args.run_num, None if args.object == 'test' else args.object)
+    elif args.object == 'test':
         save_name = 'models/' + args.env + '/' + args.run_num
     else:
         save_name = 'models/' + args.env + '/' + args.object + '/' + args.run_num
@@ -40,7 +47,7 @@ def train(args):
     # parameters you may need to tune for each environment
     # probably you just need to tune the num_waypoints
     num_waypoints = args.num_wp         # number of waypoints
-    action_std = 0.1                    # starting std for action distribution (Multivariate Normal)
+    action_std = args.action_std        # starting std (default 0.1) for action distribution (Multivariate Normal)
     action_std_decay_rate = 0.05        # linearly decay action_std (action_std = action_std - action_std_decay_rate)
     min_action_std = 0.05                # minimum action_std (stop decay after action_std <= min_action_std)
 
@@ -68,7 +75,7 @@ def train(args):
     controller_config = load_controller_config(default_controller="OSC_POSE")
 
     # create environment instance
-    env = suite.make(
+    env = omx.make_env(cfg, None if args.object == 'test' else args.object, args.render) if cfg is not None else suite.make(
         env_name=args.env, # try with other tasks like "Stack" and "Door"
         robots="Panda",  # try with other robots like "Sawyer" and "Jaco"
         controller_configs=controller_config,
@@ -84,7 +91,9 @@ def train(args):
     )
 
     obs = env.reset()
-    if args.env == 'Stack':
+    if cfg is not None:
+        objs = omx.get_objs(args.env, obs, args.object)
+    elif args.env == 'Stack':
         objs = np.concatenate((obs['cubeA_pos'], obs['cubeB_pos']), axis=-1) 
     elif args.env == 'Lift':
         objs = obs['cube_pos']
@@ -159,9 +168,15 @@ def train(args):
     for i_episode in itertools.count(1):
 
         episode_reward = 0
+        success = False
         obs = env.reset()
+        if cfg is not None:
+            obs = omx.run_turn(env, cfg['env'], obs)  # object-relative configs turn toward cubeA first (no-op otherwise)
+            ctrl = omx.Controller(cfg)
 
-        if args.env == 'Stack':
+        if cfg is not None:
+            objs = omx.get_objs(args.env, obs, args.object)
+        elif args.env == 'Stack':
             objs = np.concatenate((obs['cubeA_pos'], obs['cubeB_pos']), axis=-1) 
         elif args.env == 'Lift':
             objs = obs['cube_pos']
@@ -174,7 +189,7 @@ def train(args):
         # store home position
         robot_home = np.copy(obs['robot0_eef_pos'])
 
-        for _ in range(num_waypoints):
+        for wp_idx in range(num_waypoints):
 
             # identify the state the policy should condition on
             # this will likely change for each different environment
@@ -182,18 +197,28 @@ def train(args):
             state = np.array(state)  
             segment_reward = 0
 
-            # get segment waypoint
-            waypoint = ppo_agent.select_action(state)
+            # get segment waypoint (OM-X runs: the policy mean unless --stochastic)
+            waypoint = omx.mean_action(ppo_agent, state) if cfg is not None and not args.stochastic else ppo_agent.select_action(state)
 
             # center waypoint at the home position
             waypoint_normalized = np.copy(waypoint)
             waypoint_normalized[0:3] += robot_home
+            if cfg is not None:  # OM-X: onto the workspace box / reach ring (omx.target)
+                waypoint_normalized = omx.target(waypoint, cfg)
 
             # number of steps per waypoint
-            for timestep in range(50):
+            for timestep in range(50 if cfg is None else cfg['env']['wp_steps']):
                 
                 if args.render:
                     env.render()    # toggle this when we don't want to render
+
+                if cfg is not None:  # OM-X: rlwp's controller (omx.Controller)
+                    obs, reward, _, _ = env.step(ctrl.action(waypoint_normalized, wp_idx, obs))
+                    total_numsteps += 1
+                    segment_reward += reward
+                    episode_reward += reward
+                    success = success or env._check_success()
+                    continue
 
                 # get error between waypoint and current position and orientation around z axis
                 error = waypoint_normalized[0:3] - obs['robot0_eef_pos']
@@ -217,7 +242,9 @@ def train(args):
                 episode_reward += reward
            
 
-            if args.env == 'Stack':
+            if cfg is not None:
+                objs = omx.get_objs(args.env, obs, args.object)
+            elif args.env == 'Stack':
                 objs = np.concatenate((obs['cubeA_pos'], obs['cubeB_pos']), axis=-1) 
             elif args.env == 'Lift':
                 objs = obs['cube_pos']
@@ -234,11 +261,19 @@ def train(args):
 
         save_data['episode'].append(i_episode)
         save_data['reward'].append(episode_reward)
+        save_data['success'].append(success)
 
         pickle.dump(save_data, open(save_name + '/eval_rewards.pkl', 'wb'))
-        print("Saved test data to {}".format(save_name + '/eval_reward.pkl'))
+        if cfg is None:
+            print("Saved test data to {}".format(save_name + '/eval_reward.pkl'))
+        else:  # OM-X runs: also rlwp's file name, so omp_tools/summarize_runs.py / results_json.py read it
+            pickle.dump(save_data, open(save_name + '/eval_data.pkl', 'wb'))
         if i_episode == args.num_eval:
             break
+
+    if cfg is not None:
+        print("EVAL PPO-wp {}: {} episodes, reward {:.2f} +- {:.2f}, success rate {:.0%}".format(
+            save_name[len('models/'):], len(save_data['reward']), np.mean(save_data['reward']), np.std(save_data['reward']), np.mean(save_data['success'])))
 
 
     # print total training time
@@ -252,12 +287,20 @@ def train(args):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
-    p.add_argument('--env', type=str, required=True)
+    p.add_argument('--env', type=str, default=None, help='robosuite task (Panda); with --task it comes from the config')
+    p.add_argument('--task', type=str, default=None, help='rlwp task config for the OM-X, e.g. Lift_omx, Stack_omx_rel')
+    p.add_argument('--seed', type=int, default=None, help='--task runs: python / numpy / torch seed')
+    p.add_argument('--action_std', type=float, default=0.1, help='std of the waypoint distribution (original 0.1)')
+    p.add_argument('--stochastic', action='store_true', default=False, help='--task runs: sample waypoints (original eval) instead of the policy mean')
     p.add_argument('--run_num', type=str, default='test')
     p.add_argument('--object', type=str, default='test')
-    p.add_argument('--num_wp', type=int, default=5)
+    p.add_argument('--num_wp', type=int, default=None, help='default 5, or 2 with --task (as rlwp)')
     p.add_argument('--render', action='store_true', default=False)
     p.add_argument('--num_eval', type=int, default=100)
     args = p.parse_args()
+    if args.num_wp is None:
+        args.num_wp = 2 if args.task else 5
+    if not args.env and not args.task:
+        p.error('--env or --task is required')
     train(args)
     

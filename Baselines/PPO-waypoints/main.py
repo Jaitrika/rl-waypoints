@@ -20,21 +20,32 @@ from scipy.spatial.transform import Rotation
 import pickle
 import os, sys
 
+import omx  # OpenMANIPULATOR-X: --task <rlwp task config> (see omx.py); without --task nothing below changes
+
 
 ################################### Training ###################################
 def train(args):
-    save_data = {'episode': [], 'reward': []}
-    if args.object == 'test':
+    save_data = {'episode': [], 'reward': [], 'success': []}
+    cfg = omx.load_task(args.task) if args.task else None
+    if cfg is not None:
+        args.env = cfg['name']
+        if args.num_episodes is None:  # rlwp's episode budget: epoch_wp * num_wp (its loop logs one fewer)
+            args.num_episodes = cfg['task']['epoch_wp'] * args.num_wp - 1
+        omx.set_seed(args.seed)
+        save_name = omx.save_dir(cfg, args.run_num, None if args.object == 'test' else args.object)
+    elif args.object == 'test':
         save_name = 'models/' + args.env + '/' + args.run_num
     else:
         save_name = 'models/' + args.env + '/' + args.object + '/' + args.run_num
+    if args.num_episodes is None:
+        args.num_episodes = 999
 
     if not os.path.exists(save_name):
         os.makedirs(save_name)
     print("============================================================================================")
 
     ####### initialize environment hyperparameters ######
-    run_name = 'runs/ppo_' + datetime.datetime.now().strftime("%H-%M")
+    run_name = 'runs/ppo_' + (args.task + '_' + args.run_num + '_' if args.task else '') + datetime.datetime.now().strftime("%H-%M")
     writer = SummaryWriter(run_name)
 
     has_continuous_action_space = True  # continuous action space; else discrete
@@ -42,7 +53,7 @@ def train(args):
     # parameters you may need to tune for each environment
     # probably you just need to tune the num_waypoints
     num_waypoints = args.num_wp         # number of waypoints
-    action_std = 0.1                    # starting std for action distribution (Multivariate Normal)
+    action_std = args.action_std        # starting std (default 0.1) for action distribution (Multivariate Normal)
     action_std_decay_rate = 0.05        # linearly decay action_std (action_std = action_std - action_std_decay_rate)
     min_action_std = 0.05                # minimum action_std (stop decay after action_std <= min_action_std)
 
@@ -70,7 +81,7 @@ def train(args):
     controller_config = load_controller_config(default_controller="OSC_POSE")
 
     # create environment instance
-    env = suite.make(
+    env = omx.make_env(cfg, None if args.object == 'test' else args.object, args.render) if cfg is not None else suite.make(
         env_name=args.env, # try with other tasks like "Stack" and "Door"
         robots="Panda",  # try with other robots like "Sawyer" and "Jaco"
         controller_configs=controller_config,
@@ -86,7 +97,9 @@ def train(args):
     )
 
     obs = env.reset()
-    if args.env == 'Stack':
+    if cfg is not None:
+        objs = omx.get_objs(args.env, obs, args.object)
+    elif args.env == 'Stack':
         objs = np.concatenate((obs['cubeA_pos'], obs['cubeB_pos']), axis=-1) 
     elif args.env == 'Lift':
         objs = obs['cube_pos']
@@ -160,9 +173,15 @@ def train(args):
     for i_episode in itertools.count(1):
 
         episode_reward = 0
+        success = False
         obs = env.reset()
+        if cfg is not None:
+            obs = omx.run_turn(env, cfg['env'], obs)  # object-relative configs turn toward cubeA first (no-op otherwise)
+            ctrl = omx.Controller(cfg)
 
-        if args.env == 'Stack':
+        if cfg is not None:
+            objs = omx.get_objs(args.env, obs, args.object)
+        elif args.env == 'Stack':
             objs = np.concatenate((obs['cubeA_pos'], obs['cubeB_pos']), axis=-1) 
         elif args.env == 'Lift':
             objs = obs['cube_pos']
@@ -175,7 +194,7 @@ def train(args):
         # store home position
         robot_home = np.copy(obs['robot0_eef_pos'])
 
-        for _ in range(num_waypoints):
+        for wp_idx in range(num_waypoints):
 
             # identify the state the policy should condition on
             # this will likely change for each different environment
@@ -189,12 +208,22 @@ def train(args):
             # center waypoint at the home position
             waypoint_normalized = np.copy(waypoint)
             waypoint_normalized[0:3] += robot_home
+            if cfg is not None:  # OM-X: onto the workspace box / reach ring (omx.target)
+                waypoint_normalized = omx.target(waypoint, cfg)
 
             # number of steps per waypoint
-            for timestep in range(50):
+            for timestep in range(50 if cfg is None else cfg['env']['wp_steps']):
                 
                 if args.render:
                     env.render()    # toggle this when we don't want to render
+
+                if cfg is not None:  # OM-X: rlwp's controller (omx.Controller)
+                    obs, reward, _, _ = env.step(ctrl.action(waypoint_normalized, wp_idx, obs))
+                    total_numsteps += 1
+                    segment_reward += reward
+                    episode_reward += reward
+                    success = success or env._check_success()
+                    continue
 
                 # get error between waypoint and current position and orientation around z axis
                 error = waypoint_normalized[0:3] - obs['robot0_eef_pos']
@@ -222,19 +251,21 @@ def train(args):
             # robot to pick up on them. This led to better performance.
             # ppo_agent.buffer.rewards.append(segment_reward * 100)
             ppo_agent.buffer.rewards.append(segment_reward)
-            ppo_agent.buffer.is_terminals.append(False)
+            # OM-X runs end the return at the episode's last waypoint (the original never resets it between episodes)
+            ppo_agent.buffer.is_terminals.append(cfg is not None and wp_idx == num_waypoints - 1)
             updates += 1
 
             # update PPO agent
             if updates % update_timestep == 0:
-                print("here")
                 ppo_agent.update()
 
             # if continuous action space; then decay action std of ouput action distribution
             if has_continuous_action_space and updates % action_std_decay_freq == 0:
                 ppo_agent.decay_action_std(action_std_decay_rate, min_action_std)
 
-            if args.env == 'Stack':
+            if cfg is not None:
+                objs = omx.get_objs(args.env, obs, args.object)
+            elif args.env == 'Stack':
                 objs = np.concatenate((obs['cubeA_pos'], obs['cubeB_pos']), axis=-1) 
             elif args.env == 'Lift':
                 objs = obs['cube_pos']
@@ -251,8 +282,9 @@ def train(args):
 
         save_data['episode'].append(i_episode)
         save_data['reward'].append(episode_reward)
+        save_data['success'].append(success)
         writer.add_scalar('reward', episode_reward, i_episode)
-        print("Episode: {}, total numsteps: {}, reward: {}".format(i_episode, total_numsteps, round(episode_reward, 2)))
+        print("Episode: {}, total numsteps: {}, reward: {}, success: {}".format(i_episode, total_numsteps, round(episode_reward, 2), success), flush=True)
 
         pickle.dump(save_data, open(save_name + '/data.pkl', 'wb'))
         ppo_agent.save(save_name + '/models')
@@ -271,12 +303,19 @@ def train(args):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
-    p.add_argument('--env', type=str, required=True)
+    p.add_argument('--env', type=str, default=None, help='robosuite task (Panda); with --task it comes from the config')
+    p.add_argument('--task', type=str, default=None, help='rlwp task config for the OM-X, e.g. Lift_omx, Stack_omx_rel')
+    p.add_argument('--seed', type=int, default=None, help='--task runs: python / numpy / torch seed')
+    p.add_argument('--action_std', type=float, default=0.1, help='std of the waypoint distribution (original 0.1)')
     p.add_argument('--run_num', type=str, default='test')
     p.add_argument('--object', type=str, default='test')
-    p.add_argument('--num_wp', type=int, default=5)
+    p.add_argument('--num_wp', type=int, default=None, help='default 5, or 2 with --task (as rlwp)')
     p.add_argument('--render', action='store_true', default=False)
-    p.add_argument('--num_episodes', type=int, default=999)
+    p.add_argument('--num_episodes', type=int, default=None, help='default 999, or rlwp\'s budget with --task')
     args = p.parse_args()
+    if args.num_wp is None:
+        args.num_wp = 2 if args.task else 5
+    if not args.env and not args.task:
+        p.error('--env or --task is required')
     train(args)
     
