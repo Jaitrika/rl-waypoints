@@ -19,6 +19,8 @@ import numpy as np
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 RLWP = os.path.join(REPO, "rlwp", "models", "OpenManipulatorX")
 PPO = os.path.join(REPO, "Baselines", "PPO-waypoints", "models", "OpenManipulatorX")
+PPOV = os.path.join(REPO, "Baselines", "PPO-vanilla", "models", "OpenManipulatorX")
+SACV = os.path.join(REPO, "Baselines", "SAC-vanilla", "models", "OpenManipulatorX")
 
 # (group id, method, task label, models dir, run name, episodes per waypoint, note)
 GROUPS = [
@@ -37,10 +39,22 @@ GROUPS = [
     ("ppo_pickplace", "ppo-wp", "PickPlace (can)", PPO + "/PickPlace/can", "ppowp_pickplace", None, "PPO-wp baseline, PickPlace_omx, can"),
     ("ppo_door", "ppo-wp", "Door", PPO + "/Door/without_latch", "ppowp_door", None, "PPO-wp baseline, Door_omx, no latch"),
 ]
-# rlwp run vs PPO-wp run on the same task config (comparison table)
-PAIRS = [("Lift", "Lift_omx", "lift_v2", "ppo_lift"), ("Stack", "Stack_omx_rel", "stack_rel", "ppo_stack_rel"),
-         ("NutAssembly", "NutAssembly_omx", "nut", "ppo_nut"), ("PickPlace (can)", "PickPlace_omx", "pickplace", "ppo_pickplace"),
-         ("Door", "Door_omx", "door", "ppo_door"),
+# vanilla PPO / SAC (omp_tools/train_vanilla_long.sh): the checkpoint + evaluation at rlwp's episode budget, taken from
+# the long until-learned runs (data_budget.pkl / eval_data_budget.pkl)
+_VTASKS = [("lift", "Lift", "Lift"), ("stack", "Stack", "Stack"), ("nut", "NutAssembly", "NutAssembly"),
+           ("pickplace", "PickPlace (can)", "PickPlace/can"), ("door", "Door", "Door/without_latch")]
+for _m, _root, _lab in (("ppo", PPOV, "PPO (vanilla)"), ("sac", SACV, "SAC (vanilla)")):
+    for _k, _task, _dir in _VTASKS:
+        GROUPS.append(("%sv_%s" % (_m, _k), _m, _task, _root + "/" + _dir, "%s_long_%s" % (_m, _k), None,
+                       "%s baseline at rlwp's episode budget" % _lab))
+FILES = {g[0]: ("data_budget.pkl", "eval_data_budget.pkl") for g in GROUPS if g[1] in ("ppo", "sac")}
+LABELS = {"rlwp": "rlwp", "ppo-wp": "PPO-wp", "ppo": "PPO (vanilla)", "sac": "SAC (vanilla)"}
+# rlwp run vs the baselines on the same task config (comparison table)
+PAIRS = [("Lift", "Lift_omx", "lift_v2", "ppo_lift", "ppov_lift", "sacv_lift"),
+         ("Stack", "Stack_omx_rel", "stack_rel", "ppo_stack_rel", "ppov_stack", "sacv_stack"),
+         ("NutAssembly", "NutAssembly_omx", "nut", "ppo_nut", "ppov_nut", "sacv_nut"),
+         ("PickPlace (can)", "PickPlace_omx", "pickplace", "ppo_pickplace", "ppov_pickplace", "sacv_pickplace"),
+         ("Door", "Door_omx", "door", "ppo_door", "ppov_door", "sacv_door"),
 ]
 
 
@@ -72,14 +86,18 @@ def write_compare(groups, path):
                 "%.2f ± %.2f" % (g["eval_reward_mean"], g["eval_reward_sd"]) if ev else "-",
                 "%.0f%%" % (100 * ts[-1]) if ts else "-"]
 
-    lines = ["# rlwp vs PPO-wp on the OpenMANIPULATOR-X (simulation)", "",
-             "Same task config (environment, controller, waypoint bounds), same number of training episodes, 3 seeds each, "
-             "evaluation over 100 episodes with seeds 1000-1002. rlwp: 20 optimiser restarts; PPO-wp: the policy mean.", "",
+    lines = ["# rlwp vs the baselines on the OpenMANIPULATOR-X (simulation)", "",
+             "Same task config (environment, controller), same number of training episodes, 3 seeds each, evaluation over "
+             "100 episodes with seeds 1000-1002. rlwp: 20 optimiser restarts; baselines: the policy mean. PPO-wp also has "
+             "rlwp's waypoint bounds; vanilla PPO / SAC act every step (100 steps), numbers from their long runs' checkpoint "
+             "at this episode count. '-' = not trained yet.", "",
              "| task | config | method | train episodes | eval success per seed | eval success (mean ± sd over seeds) "
              "| eval reward (mean ± sd over seeds) | train success, last 25 episodes |", "|---|---|---|---|---|---|---|---|"]
-    for task, cfg, a, b in PAIRS:
-        for gid, label in ((a, "rlwp (%s)" % by[a]["name"] if a in by else "rlwp"), (b, "PPO-wp")):
-            lines.append("| %s | %s | %s | %s |" % (task if gid == a else "", cfg if gid == a else "", label,
+    meth = {g[0]: g[1] for g in GROUPS}
+    for task, cfg, *ids in PAIRS:
+        for j, gid in enumerate(ids):
+            label = "rlwp (%s)" % by[gid]["name"] if j == 0 and gid in by else LABELS[meth[gid]]
+            lines.append("| %s | %s | %s | %s |" % (task if j == 0 else "", cfg if j == 0 else "", label,
                                                     " | ".join(cells(by.get(gid)))))
     open(path, "w").write("\n".join(lines) + "\n")
 
@@ -98,7 +116,8 @@ def main():
         dirs = sorted(glob.glob(os.path.join(mdir, name + "_s[0-9]*")))
         seeds = []
         for d in dirs:
-            tr, ev = load(d + "/data.pkl"), load(d + "/eval_data.pkl")
+            ftr, fev = FILES.get(gid, ("data.pkl", "eval_data.pkl"))
+            tr, ev = load(d + "/" + ftr), load(d + "/" + fev)
             if tr is None and ev is None:
                 continue
             s = {"seed": os.path.basename(d)}

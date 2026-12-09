@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Progress / result table of the long PPO-wp runs (omp_tools/train_ppowp_long.sh): per run, episodes trained, whether and
+Progress / result table of the long baseline runs (PPO-wp: omp_tools/train_ppowp_long.sh; vanilla PPO / SAC:
+omp_tools/train_vanilla_long.sh with --models Baselines/<PPO|SAC>-vanilla/... --name <ppo|sac>_long): per run, episodes trained, whether and
 when it reached the success threshold in its periodic evaluations, its best evaluation, and the final 100-episode
 evaluation (eval.py), next to rlwp's episode budget and success.
 
@@ -32,21 +33,24 @@ def main():
     ap.add_argument("--name", default="ppowp_long")
     ap.add_argument("--out")
     ap.add_argument("--threshold", default="50%")
+    ap.add_argument("--models", default=PPO, help="models/OpenManipulatorX directory of the baseline")
+    ap.add_argument("--label", default="PPO-wp", help="method name in the table header")
     args = ap.parse_args()
-    lines = ["| task | rlwp: episodes, eval success | PPO-wp run | episodes trained | learned (eval >= %s) at episode "
-             "| best periodic eval (episode) | last periodic eval | final eval, 100 episodes |" % args.threshold,
-             "|---|---|---|---|---|---|---|---|"]
+    lines = ["| task | rlwp: episodes, eval success | %s run | episodes trained | eval at rlwp's budget | learned (eval >= %s) "
+             "at episode | best periodic eval (episode) | last periodic eval | final eval, 100 episodes |" % (args.label, args.threshold),
+             "|---|---|---|---|---|---|---|---|---|"]
     for label, key, mdir, rl_ep, rl_sr in TASKS:
-        dirs = sorted(glob.glob(os.path.join(PPO, mdir, "%s_%s_s[0-9]*" % (args.name, key))))
+        dirs = sorted(glob.glob(os.path.join(args.models, mdir, "%s_%s_s[0-9]*" % (args.name, key))))
         for i, d in enumerate(dirs):
-            tr, ev = load(d + "/data.pkl"), load(d + "/eval_data.pkl")
+            tr, ev, evb = load(d + "/data.pkl"), load(d + "/eval_data.pkl"), load(d + "/eval_data_budget.pkl")
+            budget = "%.0f%%" % (100 * np.mean(evb["success"])) if evb else "-"
             n = len(tr["reward"]) if tr else 0
             learned = tr.get("learned_at") if tr else None
             best = "%.0f%% (%d)" % (100 * tr["best_eval_success"], tr["best_eval_episode"]) if tr and "best_eval_success" in tr else "-"
             last = "%.0f%%" % (100 * tr["eval_success"][-1]) if tr and tr.get("eval_success") else "-"
             final = "%.0f%%, reward %.1f" % (100 * np.mean(ev["success"]), np.mean(ev["reward"])) if ev else "-"
-            lines.append("| %s | %s | %s | %d | %s | %s | %s | %s |" % (
-                label if i == 0 else "", "%d, %s" % (rl_ep, rl_sr) if i == 0 else "", os.path.basename(d), n,
+            lines.append("| %s | %s | %s | %d | %s | %s | %s | %s | %s |" % (
+                label if i == 0 else "", "%d, %s" % (rl_ep, rl_sr) if i == 0 else "", os.path.basename(d), n, budget,
                 "**%d**" % learned if learned else "not yet", best, last, final))
     txt = "\n".join(lines) + "\n"
     if args.out:

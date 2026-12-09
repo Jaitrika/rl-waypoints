@@ -1,6 +1,9 @@
 import argparse
 import datetime
-import gymnasium as gym
+try:
+    import gymnasium as gym
+except ImportError:  # only gym.spaces.Box is used; the OM-X venv has gym
+    import gym
 import numpy as np
 import itertools
 import pickle
@@ -13,6 +16,9 @@ import robosuite as suite
 from robosuite.controllers import load_controller_config
 from scipy.spatial.transform import Rotation
 
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import omx_vanilla as omx  # OpenMANIPULATOR-X: --task <rlwp task config> (see ../omx_vanilla.py); without it nothing changes
+
 parser = argparse.ArgumentParser(description='PyTorch Soft Actor-Critic Args')
 # tune this to change the amount of noise in the actions
 parser.add_argument('--alpha', type=float, default=0.1, metavar='G',
@@ -21,7 +27,9 @@ parser.add_argument('--alpha', type=float, default=0.1, metavar='G',
 # tune this to change the number of timesteps per interaction
 parser.add_argument('--num_steps', type=int, default=100, metavar='N',
                     help='number of steps per episode (default: 100)')
-parser.add_argument('--env', type=str, required=True)
+parser.add_argument('--env', type=str, default=None)
+parser.add_argument('--num_wp', type=int, default=None, help='--task: episode length wp_steps * num_wp (default 2)')
+omx.add_args(parser)
 parser.add_argument('--run_num', type=str, default='test')
 parser.add_argument('--object', type=str, default='test')
 parser.add_argument('--render', action='store_true', default=False)
@@ -52,10 +60,17 @@ parser.add_argument('--replay_size', type=int, default=1000000, metavar='N',
 parser.add_argument('--cuda', action="store_true",
                     help='run on CUDA (default: False)')
 args = parser.parse_args()
+if not args.env and not args.task:
+    parser.error('--env or --task is required')
 
 
-save_data = {'episode': [], 'reward': []}
-if args.object == 'test':
+save_data = {'episode': [], 'reward': [], 'success': []}
+cfg = omx.setup(args)
+obj = None if args.object == 'test' else args.object
+if cfg is not None:
+    args.num_steps = omx.episode_len(cfg, args.num_wp)  # rlwp's episode length (100)
+    save_name = omx.save_dir(cfg, args.run_num, obj)
+elif args.object == 'test':
     save_name = 'models/' + args.env + '/' + args.run_num
 else:
     save_name = 'models/' + args.env + '/' + args.object + '/' + args.run_num
@@ -66,7 +81,7 @@ if not os.path.exists(save_name):
 controller_config = load_controller_config(default_controller="OSC_POSE")
 
 # create environment instance
-env = suite.make(
+env = omx.make_env(cfg, obj, args.render) if cfg is not None else suite.make(
     env_name=args.env,
     robots="Panda",
     controller_configs=controller_config,
@@ -82,7 +97,9 @@ env = suite.make(
 )
 
 obs = env.reset()
-if args.env == 'Stack':
+if cfg is not None:
+    objs = omx.get_objs(args.env, obs, args.object)
+elif args.env == 'Stack':
     objs = np.concatenate((obs['cubeA_pos'], obs['cubeB_pos']), axis=-1) 
 elif args.env == 'Lift':
     objs = obs['cube_pos']
@@ -103,11 +120,20 @@ env_action_space = gym.spaces.Box(
 agent = SAC(len(obs['robot0_eef_pos']) + len(objs), env_action_space, args)
 
 # Tensorboard
-run_name = 'runs/sac_' + datetime.datetime.now().strftime("%H-%M")
+run_name = 'runs/sac_' + (args.task + '_' + args.run_num + '_' if args.task else '') + datetime.datetime.now().strftime("%H-%M")
 writer = SummaryWriter(run_name)
 
 # Memory
 memory = ReplayMemory(args.replay_size)
+
+
+def act(state):  # --task evaluations: the policy mean
+    with torch.no_grad():
+        return agent.policy.sample(torch.FloatTensor(state).unsqueeze(0))[2].cpu().numpy()[0]
+
+
+def save_model(path):
+    agent.save_checkpoint(args.env, ckpt_path=path)
 
 # Training Loop
 total_numsteps = 0
@@ -116,9 +142,14 @@ updates = 0
 for i_episode in itertools.count(1):
     episode_reward = 0
     episode_steps = 0
+    success = False
     obs = env.reset()
+    if cfg is not None:
+        obs = omx.run_turn(env, cfg['env'], obs)  # object-relative configs turn toward cubeA first (no-op otherwise)
 
-    if args.env == 'Stack':
+    if cfg is not None:
+        objs = omx.get_objs(args.env, obs, args.object)
+    elif args.env == 'Stack':
             objs = np.concatenate((obs['cubeA_pos'], obs['cubeB_pos']), axis=-1) 
     elif args.env == 'Lift':
         objs = obs['cube_pos']
@@ -157,11 +188,15 @@ for i_episode in itertools.count(1):
 
         # take action
         obs, reward, _, _ = env.step(full_action)
+        if cfg is not None:
+            success = success or env._check_success()
         episode_steps += 1
         total_numsteps += 1
         episode_reward += reward
 
-        if args.env == 'Stack':
+        if cfg is not None:
+            objs = omx.get_objs(args.env, obs, args.object)
+        elif args.env == 'Stack':
             objs = np.concatenate((obs['cubeA_pos'], obs['cubeB_pos']), axis=-1) 
         elif args.env == 'Lift':
             objs = obs['cube_pos']
@@ -176,17 +211,22 @@ for i_episode in itertools.count(1):
         next_state = list(obs['robot0_eef_pos']) + list(objs)
         next_state = np.array(next_state)
 
-        memory.push(state, action, reward, next_state, 1.0)
+        # OM-X runs: no bootstrapping past the episode's last step (the original always uses mask 1)
+        memory.push(state, action, reward, next_state, 0.0 if cfg is not None and timestep == args.num_steps else 1.0)
         state = next_state
 
     save_data['episode'].append(i_episode)
     save_data['reward'].append(episode_reward)
+    save_data['success'].append(success)
     writer.add_scalar('reward', episode_reward, i_episode)
-    print("Episode: {}, total numsteps: {}, episode steps: {}, reward: {}".format(i_episode, total_numsteps, episode_steps, round(episode_reward, 2)))
+    print("Episode: {}, total numsteps: {}, episode steps: {}, reward: {}, success: {}".format(i_episode, total_numsteps, episode_steps, round(episode_reward, 2), success), flush=True)
+    stop = cfg is not None and omx.after_episode(i_episode, save_data, save_name, env, cfg, act, save_model, args, obj)
     pickle.dump(save_data, open(save_name + '/data.pkl', 'wb'))
     # agent.save_model(save_name)
     agent.save_checkpoint(args.env, ckpt_path=save_name + '/models')
-    if i_episode == args.num_episodes:
+    if i_episode == args.num_episodes or stop:
+        if cfg is not None:
+            omx.final_eval(save_name, env, cfg, act, args, obj)
         exit()
 
 
