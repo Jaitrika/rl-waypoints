@@ -7,7 +7,7 @@ Same task config (environment, controller), same number of training episodes, 3 
 | Lift | Lift_omx | rlwp (omx_lift_v2) | 399 | 99% / 100% / 83% | **94% ± 8%** | 67.18 ± 3.20 | 99% |
 |  |  | PPO-wp | 399 | 0% / 0% / 0% | **0% ± 0%** | 35.35 ± 3.89 | 0% |
 |  |  | PPO (vanilla) | 399 | 0% / 0% / 0% | **0% ± 0%** | 28.84 ± 2.20 | 0% |
-|  |  | SAC (vanilla) | 399 | 0% | **0% ± 0%** | 6.13 ± 0.00 | 1% |
+|  |  | SAC (vanilla) | 399 | 0% / 0% | **0% ± 0%** | 9.19 ± 3.06 | 1% |
 | Stack | Stack_omx_rel | rlwp (omx_stack_rel) | 799 | 100% / 99% / 100% | **100% ± 0%** | 116.85 ± 0.97 | 100% |
 |  |  | PPO-wp | 799 | 0% / 0% / 0% | **0% ± 0%** | 17.22 ± 0.90 | 0% |
 |  |  | PPO (vanilla) | - | - | - | - | - |
