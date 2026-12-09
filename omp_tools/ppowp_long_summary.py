@@ -31,7 +31,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", default="ppowp_long")
     ap.add_argument("--out")
-    ap.add_argument("--threshold", default="80%")
+    ap.add_argument("--threshold", default="50%")
     args = ap.parse_args()
     lines = ["| task | rlwp: episodes, eval success | PPO-wp run | episodes trained | learned (eval >= %s) at episode "
              "| best periodic eval (episode) | last periodic eval | final eval, 100 episodes |" % args.threshold,

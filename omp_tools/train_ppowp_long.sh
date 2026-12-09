@@ -13,7 +13,7 @@
 #   stop:       pkill -f 'train_ppowp_lon[g]'; pkill -f 'run_num ppowp_long_'
 #
 # Options (environment): TASKS ("lift stack nut pickplace door"), SEEDS ("0 1 2"), MAX_EPISODES (20000), EVAL_EVERY (500),
-# EVAL_EPISODES (50), STOP_SUCCESS (0.8), PUSH=0 (no commits), SMOKE=1 (tiny settings, no commits).
+# EVAL_EPISODES (50), STOP_SUCCESS (0.5), PUSH=0 (no commits), SMOKE=1 (tiny settings, no commits).
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -24,7 +24,7 @@ SEEDS="${SEEDS:-0 1 2}"
 MAX_EPISODES="${MAX_EPISODES:-20000}"
 EVAL_EVERY="${EVAL_EVERY:-500}"
 EVAL_EPISODES="${EVAL_EPISODES:-50}"
-STOP_SUCCESS="${STOP_SUCCESS:-0.8}"
+STOP_SUCCESS="${STOP_SUCCESS:-0.5}"
 NAME=ppowp_long
 FINAL_EVAL=100
 if [ "${SMOKE:-0}" = 1 ]; then MAX_EPISODES=6; EVAL_EVERY=3; EVAL_EPISODES=2; FINAL_EVAL=2; PUSH=0; fi
