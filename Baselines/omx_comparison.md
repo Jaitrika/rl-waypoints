@@ -11,7 +11,7 @@ Same task config (environment, controller), same number of training episodes, 3 
 | Stack | Stack_omx_rel | rlwp (omx_stack_rel) | 799 | 100% / 99% / 100% | **100% ± 0%** | 116.85 ± 0.97 | 100% |
 |  |  | PPO-wp | 799 | 0% / 0% / 0% | **0% ± 0%** | 17.22 ± 0.90 | 0% |
 |  |  | PPO (vanilla) | 799 | 0% / 0% / 0% | **0% ± 0%** | 20.00 ± 1.72 | 0% |
-|  |  | SAC (vanilla) | - | - | - | - | - |
+|  |  | SAC (vanilla) | 799 | 0% | **0% ± 0%** | 5.34 ± 0.00 | 0% |
 | NutAssembly | NutAssembly_omx | rlwp (omx_nut) | 699 | 78% / 96% / 91% | **88% ± 8%** | 521.60 ± 217.39 | 89% |
 |  |  | PPO-wp | 699 | 0% / 0% / 0% | **0% ± 0%** | 26.67 ± 0.19 | 0% |
 |  |  | PPO (vanilla) | - | - | - | - | - |
