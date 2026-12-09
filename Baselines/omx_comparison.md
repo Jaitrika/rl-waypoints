@@ -15,11 +15,11 @@ Same task config (environment, controller), same number of training episodes, 3 
 | NutAssembly | NutAssembly_omx | rlwp (omx_nut) | 699 | 78% / 96% / 91% | **88% ± 8%** | 521.60 ± 217.39 | 89% |
 |  |  | PPO-wp | 699 | 0% / 0% / 0% | **0% ± 0%** | 26.67 ± 0.19 | 0% |
 |  |  | PPO (vanilla) | - | - | - | - | - |
-|  |  | SAC (vanilla) | - | - | - | - | - |
+|  |  | SAC (vanilla) | 4 | 0% | **0% ± 0%** | 10.58 ± 0.00 | 0% |
 | PickPlace (can) | PickPlace_omx | rlwp (omx_pickplace) | 999 | 0% / 66% / 82% | **49% ± 35%** | 98.43 ± 46.14 | 41% |
 |  |  | PPO-wp | 999 | 0% / 0% / 0% | **0% ± 0%** | 34.59 ± 0.52 | 0% |
 |  |  | PPO (vanilla) | - | - | - | - | - |
-|  |  | SAC (vanilla) | - | - | - | - | - |
+|  |  | SAC (vanilla) | 4 | 0% | **0% ± 0%** | 5.26 ± 0.00 | 0% |
 | Door | Door_omx | rlwp (omx_door) | 599 | 100% / 100% / 100% | **100% ± 0%** | 60.06 ± 0.07 | 100% |
 |  |  | PPO-wp | 599 | 0% / 0% / 0% | **0% ± 0%** | 22.69 ± 0.25 | 0% |
 |  |  | PPO (vanilla) | - | - | - | - | - |
