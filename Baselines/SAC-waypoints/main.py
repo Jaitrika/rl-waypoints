@@ -1,6 +1,9 @@
 import argparse
 import datetime
-import gymnasium as gym
+try:
+    import gymnasium as gym
+except ImportError:  # only gym.spaces.Box is used; the OM-X venv may have gym
+    import gym
 import numpy as np
 import itertools
 import pickle
@@ -12,6 +15,7 @@ from replay_memory import ReplayMemory
 import robosuite as suite
 from robosuite.controllers import load_controller_config
 from scipy.spatial.transform import Rotation
+import omx  # OpenMANIPULATOR-X: --task <rlwp task config> (see omx.py); without --task nothing below changes
 
 parser = argparse.ArgumentParser(description='PyTorch Soft Actor-Critic Args')
 # tune this to change the amount of noise in the actions
@@ -19,13 +23,15 @@ parser.add_argument('--alpha', type=float, default=0.1, metavar='G',
                     help='Temperature parameter α determines the relative importance of the entropy\
                             term against the reward (default: 0.1)')
 # tune this to change the number of waypoints
-parser.add_argument('--num_wp', type=int, default=3, metavar='N',
-                    help='number of waypoints')
-parser.add_argument('--env', type=str, required=True)
+parser.add_argument('--num_wp', type=int, default=None, metavar='N',
+                    help='number of waypoints (default 3, or 2 with --task, as rlwp)')
+parser.add_argument('--env', type=str, default=None, help='robosuite task (Panda); with --task it comes from the config')
+parser.add_argument('--task', type=str, default=None, help='rlwp task config for the OM-X, e.g. Lift_omx, Stack_omx_rel')
+parser.add_argument('--seed', type=int, default=None, help='--task runs: python / numpy / torch seed')
 parser.add_argument('--run_num', type=str, default='test')
 parser.add_argument('--object', type=str, default='test')
 parser.add_argument('--render', action='store_true', default=False)
-parser.add_argument('--num_episodes', type=int, default=999)
+parser.add_argument('--num_episodes', type=int, default=None, help='default 999, or rlwp\'s budget with --task')
 
 # tune this to change how many random waypoints at the start of the RL loop
 parser.add_argument('--start_steps', type=int, default=75, metavar='N',
@@ -52,10 +58,29 @@ parser.add_argument('--replay_size', type=int, default=1000000, metavar='N',
 parser.add_argument('--cuda', action="store_true",
                     help='run on CUDA (default: False)')
 args = parser.parse_args()
+if not args.env and not args.task:
+    parser.error('--env or --task is required')
+if args.cuda and not torch.cuda.is_available():
+    parser.error('--cuda given but torch sees no CUDA device')
 
 
 save_data = {'episode': [], 'reward': []}
-if args.object == 'test':
+cfg = omx.load_task(args.task) if args.task else None
+obj = None if args.object == 'test' else args.object
+if args.num_wp is None:
+    args.num_wp = 2 if args.task else 3
+if cfg is not None:
+    args.env = cfg['name']
+    save_data['success'] = []
+    if args.num_episodes is None:  # rlwp's episode budget: epoch_wp * num_wp (its loop logs one fewer)
+        args.num_episodes = cfg['task']['epoch_wp'] * args.num_wp - 1
+    omx.set_seed(args.seed)
+if args.num_episodes is None:
+    args.num_episodes = 999
+
+if cfg is not None:
+    save_name = omx.save_dir(cfg, args.run_num, obj)
+elif args.object == 'test':
     save_name = 'models/' + args.env + '/' + args.run_num
 else:
     save_name = 'models/' + args.env + '/' + args.object + '/' + args.run_num
@@ -66,7 +91,7 @@ if not os.path.exists(save_name):
 controller_config = load_controller_config(default_controller="OSC_POSE")
 
 # create environment instance
-env = suite.make(
+env = omx.make_env(cfg, obj, args.render) if cfg is not None else suite.make(
     env_name=args.env,
     robots="Panda",
     controller_configs=controller_config,
@@ -82,7 +107,9 @@ env = suite.make(
 )
 
 obs = env.reset()
-if args.env == 'Stack':
+if cfg is not None:
+    objs = omx.get_objs(args.env, obs, obj)
+elif args.env == 'Stack':
     objs = np.concatenate((obs['cubeA_pos'], obs['cubeB_pos']), axis=-1) 
 elif args.env == 'Lift':
     objs = obs['cube_pos']
@@ -95,16 +122,19 @@ elif args.env == 'NutAssembly':
 
 # Agent
 # add dimensions to env_action_space if you also want to rotate the end-effector
+bound = 0.5 if cfg is None else 1.0  # OM-X: [-1, 1], mapped onto the workspace box by omx.target
 env_action_space = gym.spaces.Box(
-            low=-0.5,
-            high=+0.5,
+            low=-bound,
+            high=+bound,
             shape=(4,),
             dtype=np.float64)
+if cfg is not None and args.seed is not None:
+    env_action_space.seed(args.seed)  # the random waypoints of the first --start_steps episodes
 # first argument is the dimension of the state space, will change for each environment
 agent = SAC(len(obs['robot0_eef_pos']) + len(objs), env_action_space, args)
 
 # Tensorboard
-run_name = 'runs/sac_' + datetime.datetime.now().strftime("%H-%M")
+run_name = 'runs/sac_' + (args.task + '_' + args.run_num + '_' if args.task else '') + datetime.datetime.now().strftime("%H-%M")
 writer = SummaryWriter(run_name)
 
 # Memory
@@ -117,9 +147,15 @@ updates = 0
 for i_episode in itertools.count(1):
     episode_reward = 0
     episode_steps = 0
+    success = False
     obs = env.reset()
+    if cfg is not None:
+        obs = omx.run_turn(env, cfg['env'], obs)  # object-relative configs turn toward cubeA first (no-op otherwise)
+        ctrl = omx.Controller(cfg)
 
-    if args.env == 'Stack':
+    if cfg is not None:
+        objs = omx.get_objs(args.env, obs, obj)
+    elif args.env == 'Stack':
             objs = np.concatenate((obs['cubeA_pos'], obs['cubeB_pos']), axis=-1) 
     elif args.env == 'Lift':
         objs = obs['cube_pos']
@@ -133,7 +169,7 @@ for i_episode in itertools.count(1):
     # store home position
     robot_home = np.copy(obs['robot0_eef_pos'])
 
-    for _ in range(args.num_wp):
+    for wp_idx in range(args.num_wp):
 
         # identify the state the policy should condition on
         # this will likely change for each different environment
@@ -151,9 +187,11 @@ for i_episode in itertools.count(1):
         # center waypoint at the home position
         waypoint_normalized = np.copy(waypoint)
         waypoint_normalized[0:3] += robot_home
+        if cfg is not None:  # OM-X: onto the workspace box / reach ring (omx.target)
+            waypoint_normalized = omx.target(waypoint, cfg)
 
         # number of steps per waypoint
-        for timestep in range(50):
+        for timestep in range(50 if cfg is None else cfg['env']['wp_steps']):
             if args.render:
                 env.render()    # toggle this when we don't want to render
 
@@ -164,6 +202,15 @@ for i_episode in itertools.count(1):
                     writer.add_scalar('loss/critic_2', critic_2_loss, updates)
                     writer.add_scalar('loss/policy', policy_loss, updates)
                     updates += 1
+
+            if cfg is not None:  # OM-X: rlwp's controller (omx.Controller)
+                obs, reward, _, _ = env.step(ctrl.action(waypoint_normalized, wp_idx, obs))
+                episode_steps += 1
+                total_numsteps += 1
+                episode_reward += reward
+                segment_reward += reward
+                success = success or env._check_success()
+                continue
 
             # get error between waypoint and current position and orientation around z axis
             error = waypoint_normalized[0:3] - obs['robot0_eef_pos']
@@ -189,7 +236,9 @@ for i_episode in itertools.count(1):
             episode_reward += reward
             segment_reward += reward
 
-        if args.env == 'Stack':
+        if cfg is not None:
+            objs = omx.get_objs(args.env, obs, obj)
+        elif args.env == 'Stack':
             objs = np.concatenate((obs['cubeA_pos'], obs['cubeB_pos']), axis=-1) 
         elif args.env == 'Lift':
             objs = obs['cube_pos']
@@ -205,12 +254,18 @@ for i_episode in itertools.count(1):
         next_state = np.array(next_state)
 
         # notice that you push the start_state and "final_state" across the waypoint
-        memory.push(start_state, waypoint, segment_reward, next_state, 1.0)
+        # OM-X runs: no bootstrapping past the episode's last waypoint (the original always uses mask 1)
+        mask = 0.0 if cfg is not None and wp_idx == args.num_wp - 1 else 1.0
+        memory.push(start_state, waypoint, segment_reward, next_state, mask)
     
     save_data['episode'].append(i_episode)
     save_data['reward'].append(episode_reward)
     writer.add_scalar('reward', episode_reward, i_episode)
-    print("Episode: {}, total numsteps: {}, episode steps: {}, reward: {}".format(i_episode, total_numsteps, episode_steps, round(episode_reward, 2)))
+    if cfg is None:
+        print("Episode: {}, total numsteps: {}, episode steps: {}, reward: {}".format(i_episode, total_numsteps, episode_steps, round(episode_reward, 2)))
+    else:
+        save_data['success'].append(success)
+        print("Episode: {}, total numsteps: {}, reward: {}, success: {}".format(i_episode, total_numsteps, round(episode_reward, 2), success), flush=True)
     pickle.dump(save_data, open(save_name + '/data.pkl', 'wb'))
     agent.save_checkpoint(args.env, ckpt_path=save_name + '/models')
     if i_episode == args.num_episodes:
