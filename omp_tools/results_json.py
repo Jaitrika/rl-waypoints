@@ -6,7 +6,7 @@ plots: per run group, the per-seed evaluation numbers and the training curves (r
     ../.venv/bin/python omp_tools/results_json.py --out results.json
 
 Reads rlwp/models/OpenManipulatorX/<task>/<name>_s<seed>/{data,eval_data}.pkl and
-Baselines/PPO-waypoints/models/OpenManipulatorX/<task>/<name>_s<seed>/{data,eval_data}.pkl (same file layout).
+Baselines/{PPO,SAC}-waypoints/models/OpenManipulatorX/<task>/<name>_s<seed>/{data,eval_data}.pkl (same file layout).
 """
 import argparse
 import glob
@@ -19,6 +19,7 @@ import numpy as np
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 RLWP = os.path.join(REPO, "rlwp", "models", "OpenManipulatorX")
 PPO = os.path.join(REPO, "Baselines", "PPO-waypoints", "models", "OpenManipulatorX")
+SACWP = os.path.join(REPO, "Baselines", "SAC-waypoints", "models", "OpenManipulatorX")
 PPOV = os.path.join(REPO, "Baselines", "PPO-vanilla", "models", "OpenManipulatorX")
 SACV = os.path.join(REPO, "Baselines", "SAC-vanilla", "models", "OpenManipulatorX")
 
@@ -38,6 +39,8 @@ GROUPS = [
     ("ppo_nut", "ppo-wp", "NutAssembly", PPO + "/NutAssembly", "ppowp_nut", None, "PPO-wp baseline, NutAssembly_omx"),
     ("ppo_pickplace", "ppo-wp", "PickPlace (can)", PPO + "/PickPlace/can", "ppowp_pickplace", None, "PPO-wp baseline, PickPlace_omx, can"),
     ("ppo_door", "ppo-wp", "Door", PPO + "/Door/without_latch", "ppowp_door", None, "PPO-wp baseline, Door_omx, no latch"),
+    ("sacwp_lift", "sac-wp", "Lift", SACWP + "/Lift", "sacwp_lift", None, "SAC-wp baseline, Lift_omx"),
+    ("sacwp_stack_rel", "sac-wp", "Stack", SACWP + "/Stack", "sacwp_stack_rel", None, "SAC-wp baseline, Stack_omx_rel env"),
 ]
 # vanilla PPO / SAC (omp_tools/train_vanilla_long.sh): the checkpoint + evaluation at rlwp's episode budget, taken from
 # the long until-learned runs (data_budget.pkl / eval_data_budget.pkl)
@@ -48,10 +51,10 @@ for _m, _root, _lab in (("ppo", PPOV, "PPO (vanilla)"), ("sac", SACV, "SAC (vani
         GROUPS.append(("%sv_%s" % (_m, _k), _m, _task, _root + "/" + _dir, "%s_long_%s" % (_m, _k), None,
                        "%s baseline at rlwp's episode budget" % _lab))
 FILES = {g[0]: ("data_budget.pkl", "eval_data_budget.pkl") for g in GROUPS if g[1] in ("ppo", "sac")}
-LABELS = {"rlwp": "rlwp", "ppo-wp": "PPO-wp", "ppo": "PPO (vanilla)", "sac": "SAC (vanilla)"}
+LABELS = {"rlwp": "rlwp", "ppo-wp": "PPO-wp", "sac-wp": "SAC-wp", "ppo": "PPO (vanilla)", "sac": "SAC (vanilla)"}
 # rlwp run vs the baselines on the same task config (comparison table)
-PAIRS = [("Lift", "Lift_omx", "lift_v2", "ppo_lift", "ppov_lift", "sacv_lift"),
-         ("Stack", "Stack_omx_rel", "stack_rel", "ppo_stack_rel", "ppov_stack", "sacv_stack"),
+PAIRS = [("Lift", "Lift_omx", "lift_v2", "ppo_lift", "sacwp_lift", "ppov_lift", "sacv_lift"),
+         ("Stack", "Stack_omx_rel", "stack_rel", "ppo_stack_rel", "sacwp_stack_rel", "ppov_stack", "sacv_stack"),
          ("NutAssembly", "NutAssembly_omx", "nut", "ppo_nut", "ppov_nut", "sacv_nut"),
          ("PickPlace (can)", "PickPlace_omx", "pickplace", "ppo_pickplace", "ppov_pickplace", "sacv_pickplace"),
          ("Door", "Door_omx", "door", "ppo_door", "ppov_door", "sacv_door"),
@@ -88,8 +91,8 @@ def write_compare(groups, path):
 
     lines = ["# rlwp vs the baselines on the OpenMANIPULATOR-X (simulation)", "",
              "Same task config (environment, controller), same number of training episodes, 3 seeds each, evaluation over "
-             "100 episodes with seeds 1000-1002. rlwp: 20 optimiser restarts; baselines: the policy mean. PPO-wp also has "
-             "rlwp's waypoint bounds; vanilla PPO / SAC act every step (100 steps), numbers from their long runs' checkpoint "
+             "100 episodes with seeds 1000-1002. rlwp: 20 optimiser restarts; baselines: the policy mean. PPO-wp and SAC-wp "
+             "also have rlwp's waypoint bounds; vanilla PPO / SAC act every step (100 steps), numbers from their long runs' checkpoint "
              "at this episode count. '-' = not trained yet.", "",
              "| task | config | method | train episodes | eval success per seed | eval success (mean ± sd over seeds) "
              "| eval reward (mean ± sd over seeds) | train success, last 25 episodes |", "|---|---|---|---|---|---|---|---|"]
