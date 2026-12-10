@@ -1,0 +1,2 @@
+../../.venv/bin/python main.py test=True run_name=test render=False task=Door  357.24s user 7.64s system 98% cpu 6:09.35 total
+DL_DONE

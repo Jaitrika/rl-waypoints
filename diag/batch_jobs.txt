@@ -1,0 +1,27 @@
+cd rlwp && ../../.venv/bin/python main.py test=True run_name=copy_rd1 render=False task=Door task.env.use_latch=True hydra.run.dir=../repro/hydra_out/rd1 > ../diag/readme_Door-latch_rd1.log 2>&1 && cp models/Door/with_latch/copy_rd1/eval_data.pkl ../diag/readme_Door-latch_rd1_eval_data.pkl && echo DONE readme rd1 || echo FAILED readme rd1
+cd rlwp && ../../.venv/bin/python main.py test=True run_name=copy_rd2 render=False task=Door task.env.use_latch=True hydra.run.dir=../repro/hydra_out/rd2 > ../diag/readme_Door-latch_rd2.log 2>&1 && cp models/Door/with_latch/copy_rd2/eval_data.pkl ../diag/readme_Door-latch_rd2_eval_data.pkl && echo DONE readme rd2 || echo FAILED readme rd2
+cd rlwp && ../../.venv/bin/python main.py test=True run_name=copy_rd3 render=False task=Door task.env.use_latch=True hydra.run.dir=../repro/hydra_out/rd3 > ../diag/readme_Door-latch_rd3.log 2>&1 && cp models/Door/with_latch/copy_rd3/eval_data.pkl ../diag/readme_Door-latch_rd3_eval_data.pkl && echo DONE readme rd3 || echo FAILED readme rd3
+cd rlwp && ../../.venv/bin/python main.py test=True run_name=copy_rd4 render=False task=Door task.env.use_latch=True hydra.run.dir=../repro/hydra_out/rd4 > ../diag/readme_Door-latch_rd4.log 2>&1 && cp models/Door/with_latch/copy_rd4/eval_data.pkl ../diag/readme_Door-latch_rd4_eval_data.pkl && echo DONE readme rd4 || echo FAILED readme rd4
+OURS_RUN_NAME=copy_hs3 SEED=3 repro/cell.sh results_seed3 Ours:Door-latch
+OURS_RUN_NAME=copy_hs4 SEED=4 repro/cell.sh results_seed4 Ours:Door-latch
+OURS_RUN_NAME=copy_hs5 SEED=5 repro/cell.sh results_seed5 Ours:Door-latch
+OURS_RUN_NAME=copy_hs6 SEED=6 repro/cell.sh results_seed6 Ours:Door-latch
+OURS_RUN_NAME=copy_hs7 SEED=7 repro/cell.sh results_seed7 Ours:Door-latch
+OURS_RUN_NAME=copy_hs8 SEED=8 repro/cell.sh results_seed8 Ours:Door-latch
+OURS_RUN_NAME=hist_test_s1 SEED=1 repro/cell.sh results_hist_test_seed1 Ours:Lift
+OURS_RUN_NAME=hist_test_s1 SEED=1 repro/cell.sh results_hist_test_seed1 Ours:Stack
+OURS_RUN_NAME=hist_test_s1 SEED=1 repro/cell.sh results_hist_test_seed1 Ours:NutAssembly
+OURS_RUN_NAME=hist_test_s1 SEED=1 repro/cell.sh results_hist_test_seed1 Ours:PickPlace
+OURS_RUN_NAME=hist_test_s1 SEED=1 repro/cell.sh results_hist_test_seed1 Ours:PickPlace-can
+OURS_RUN_NAME=hist_test_s1 SEED=1 repro/cell.sh results_hist_test_seed1 Ours:PickPlace-milk
+OURS_RUN_NAME=hist_test_s1 SEED=1 repro/cell.sh results_hist_test_seed1 Ours:Door-simple
+OURS_RUN_NAME=hist_test_s1 SEED=1 repro/cell.sh results_hist_test_seed1 Ours:Door-latch
+OURS_RUN_NAME=hist_test_s2 SEED=2 repro/cell.sh results_hist_test_seed2 Ours:Lift
+OURS_RUN_NAME=hist_test_s2 SEED=2 repro/cell.sh results_hist_test_seed2 Ours:Stack
+OURS_RUN_NAME=hist_test_s2 SEED=2 repro/cell.sh results_hist_test_seed2 Ours:NutAssembly
+OURS_RUN_NAME=hist_test_s2 SEED=2 repro/cell.sh results_hist_test_seed2 Ours:PickPlace
+OURS_RUN_NAME=hist_test_s2 SEED=2 repro/cell.sh results_hist_test_seed2 Ours:PickPlace-can
+OURS_RUN_NAME=hist_test_s2 SEED=2 repro/cell.sh results_hist_test_seed2 Ours:PickPlace-milk
+OURS_RUN_NAME=hist_test_s2 SEED=2 repro/cell.sh results_hist_test_seed2 Ours:Door-simple
+OURS_RUN_NAME=hist_test_s2 SEED=2 repro/cell.sh results_hist_test_seed2 Ours:Door-latch
+OURS_RUN_NAME=hist_wlt SEED=0 repro/cell.sh results_hist_wlt Ours:Door-latch

@@ -1,0 +1,2 @@
+../../.venv/bin/python main.py test=True run_name=test render=False task=Lift  298.24s user 7.64s system 98% cpu 5:10.62 total
+LIFT_DONE

@@ -35,19 +35,21 @@ def spec(method, task):
     if task.startswith("PickPlace"):
         obj = task.split("-")[1] if "-" in task else "bread"
     if method == "Ours":
+        # Checkpoint folder under rlwp/models/<task>/; default "test" = the shipped weights.
+        run = os.environ.get("OURS_RUN_NAME", "test")
         cwd = os.path.join(REPO, "rlwp")
-        argv = ["main.py", "test=True", "render=False", "run_name=test",
+        argv = ["main.py", "test=True", "render=False", f"run_name={run}",
                 "hydra.run.dir=" + os.path.join(REPO, "repro", "hydra_out")]
         if task in DOOR:
             sub, latch = DOOR[task]
             argv += ["task=Door", f"task.env.use_latch={latch}"]
-            res = f"models/Door/{sub}/test/eval_data.pkl"
+            res = f"models/Door/{sub}/{run}/eval_data.pkl"
         elif obj:
             argv += ["task=PickPlace", f"object={obj}"]
-            res = f"models/PickPlace/{obj}/test/eval_data.pkl"
+            res = f"models/PickPlace/{obj}/{run}/eval_data.pkl"
         else:
             argv += [f"task={task}"]
-            res = f"models/{task}/test/eval_data.pkl"
+            res = f"models/{task}/{run}/eval_data.pkl"
         return cwd, "main.py", argv, res
 
     cwd = os.path.join(REPO, "Baselines", BASE_DIRS[method])

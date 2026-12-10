@@ -7,3 +7,7 @@ logs/
 **/eval_reward.pkl
 **/eval_rewards.pkl
 **/eval_data.pkl
+rlwp/models/**/hist_test/
+rlwp/models/**/copy_*/
+rlwp/models/**/hist_wlt/
+rlwp/models/**/hist_test_s*/
