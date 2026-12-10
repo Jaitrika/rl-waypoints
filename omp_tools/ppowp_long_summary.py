@@ -51,7 +51,9 @@ def main():
             final = "%.0f%%, reward %.1f" % (100 * np.mean(ev["success"]), np.mean(ev["reward"])) if ev else "-"
             lines.append("| %s | %s | %s | %d | %s | %s | %s | %s | %s |" % (
                 label if i == 0 else "", "%d, %s" % (rl_ep, rl_sr) if i == 0 else "", os.path.basename(d), n, budget,
-                "**%d**" % learned if learned else "not yet", best, last, final))
+                "**%d**" % learned if learned else
+                ("no, stopped early at %d" % tr["stopped_early_at"]) if tr and tr.get("stopped_early_at") else
+                ("no" if ev else "not yet"), best, last, final))
     txt = "\n".join(lines) + "\n"
     if args.out:
         open(args.out, "w").write(txt)
