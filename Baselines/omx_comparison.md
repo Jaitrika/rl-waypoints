@@ -19,7 +19,7 @@ Same task config (environment, controller), same number of training episodes, 3 
 | PickPlace (can) | PickPlace_omx | rlwp (omx_pickplace) | 999 | 0% / 66% / 82% | **49% ± 35%** | 98.43 ± 46.14 | 41% |
 |  |  | PPO-wp | 999 | 0% / 0% / 0% | **0% ± 0%** | 34.59 ± 0.52 | 0% |
 |  |  | PPO (vanilla) | - | - | - | - | - |
-|  |  | SAC (vanilla) | - | - | - | - | - |
+|  |  | SAC (vanilla) | 999 | 0% | **0% ± 0%** | 0.53 ± 0.00 | 0% |
 | Door | Door_omx | rlwp (omx_door) | 599 | 100% / 100% / 100% | **100% ± 0%** | 60.06 ± 0.07 | 100% |
 |  |  | PPO-wp | 599 | 0% / 0% / 0% | **0% ± 0%** | 22.69 ± 0.25 | 0% |
 |  |  | PPO (vanilla) | - | - | - | - | - |

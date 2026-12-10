@@ -2,8 +2,8 @@
 
 Two waypoints per episode (the paper's PPO-wp), rlwp's environments, controller and waypoint bounds.
 Original hyperparameters. Stop rule: every 500 episodes the policy mean is evaluated on 50 episodes;
-a run stops at 50% or after 20000 episodes (or is stopped early: omp_tools/finish_early.sh). Budget / final
-evaluations: 100 episodes, seed 1000+s. Queue: omp_tools/run_baselines_queue.sh. Updated 2026-12-10 11:06:51.
+a run stops at 50% or after 20000 episodes. Budget / final evaluations: 100 episodes, seed 1000+s.
+Queue: omp_tools/run_baselines_queue.sh, code 008805f. Updated 2026-12-10 11:26:36.
 
 | task | rlwp: episodes, eval success | PPO-wp run | episodes trained | eval at rlwp's budget | learned (eval >= 50%) at episode | best periodic eval (episode) | last periodic eval | final eval, 100 episodes |
 |---|---|---|---|---|---|---|---|---|
@@ -11,6 +11,6 @@ evaluations: 100 episodes, seed 1000+s. Queue: omp_tools/run_baselines_queue.sh.
 |  |  | ppowp_long_lift_s1 | 2000 | - | **2000** | 80% (2000) | 80% | 83%, reward 61.5 |
 |  |  | ppowp_long_lift_s2 | 2000 | - | **2000** | 100% (2000) | 100% | 100%, reward 67.8 |
 | Stack (rel env) | 799, 100% | ppowp_long_stack_s0 | 20000 | - | no | 42% (15500) | 0% | 0%, reward 47.4 |
-|  |  | ppowp_long_stack_s1 | 18499 | - | not yet | 14% (13000) | 0% | - |
-|  |  | ppowp_long_stack_s2 | 18502 | - | not yet | 0% (500) | 0% | - |
+|  |  | ppowp_long_stack_s1 | 18831 | - | not yet | 14% (13000) | 12% | - |
+|  |  | ppowp_long_stack_s2 | 18860 | - | not yet | 0% (500) | 0% | - |
 

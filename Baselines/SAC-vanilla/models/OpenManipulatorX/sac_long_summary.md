@@ -2,24 +2,24 @@
 
 Low-level actions every step (100 steps per episode), rlwp's environments.
 Original hyperparameters. Stop rule: every 500 episodes the policy mean is evaluated on 50 episodes;
-a run stops at 50% or after 20000 episodes (or is stopped early: omp_tools/finish_early.sh). Budget / final
-evaluations: 100 episodes, seed 1000+s. Queue: omp_tools/run_baselines_queue.sh. Updated 2026-12-10 11:06:51.
+a run stops at 50% or after 20000 episodes. Budget / final evaluations: 100 episodes, seed 1000+s.
+Queue: omp_tools/run_baselines_queue.sh, code 008805f. Updated 2026-12-10 11:26:36.
 
 | task | rlwp: episodes, eval success | SAC (vanilla) run | episodes trained | eval at rlwp's budget | learned (eval >= 50%) at episode | best periodic eval (episode) | last periodic eval | final eval, 100 episodes |
 |---|---|---|---|---|---|---|---|---|
 | Lift | 399, 94% | sac_long_lift_s0 | 8500 | 0% | **8500** | 82% (8500) | 82% | 81%, reward 71.6 |
-|  |  | sac_long_lift_s1 | 12597 | 0% | not yet | 0% (500) | 0% | - |
-|  |  | sac_long_lift_s2 | 12524 | 0% | not yet | 0% (500) | 0% | - |
+|  |  | sac_long_lift_s1 | 12793 | 0% | not yet | 0% (500) | 0% | - |
+|  |  | sac_long_lift_s2 | 12719 | 0% | not yet | 0% (500) | 0% | - |
 | Stack (rel env) | 799, 100% | sac_long_stack_s0 | 11415 | 0% | no, stopped early at 11415 | 0% (500) | 0% | 0%, reward 2.9 |
 |  |  | sac_long_stack_s1 | 11402 | 0% | no, stopped early at 11402 | 0% (500) | 0% | 0%, reward 2.8 |
 |  |  | sac_long_stack_s2 | 11321 | 0% | no, stopped early at 11321 | 2% (8000) | 0% | 2%, reward 46.7 |
-| NutAssembly | 699, 88% | sac_long_nut_s0 | 6090 | 0% | not yet | 0% (500) | 0% | - |
-|  |  | sac_long_nut_s1 | 5732 | 0% | not yet | 0% (500) | 0% | - |
-|  |  | sac_long_nut_s2 | 3620 | 0% | not yet | 0% (500) | 0% | - |
-| PickPlace (can) | 999, 49% | sac_long_pickplace_s0 | 854 | - | not yet | 0% (500) | 0% | - |
-|  |  | sac_long_pickplace_s1 | 613 | - | not yet | 0% (500) | 0% | - |
-|  |  | sac_long_pickplace_s2 | 69 | - | not yet | - | - | - |
-| Door | 599, 100% | sac_long_door_s0 | 81 | - | not yet | - | - | - |
-|  |  | sac_long_door_s1 | 78 | - | not yet | - | - | - |
-|  |  | sac_long_door_s2 | 78 | - | not yet | - | - | - |
+| NutAssembly | 699, 88% | sac_long_nut_s0 | 6272 | 0% | not yet | 0% (500) | 0% | - |
+|  |  | sac_long_nut_s1 | 5913 | 0% | not yet | 0% (500) | 0% | - |
+|  |  | sac_long_nut_s2 | 3807 | 0% | not yet | 0% (500) | 0% | - |
+| PickPlace (can) | 999, 49% | sac_long_pickplace_s0 | 999 | 0% | not yet | 0% (500) | 0% | - |
+|  |  | sac_long_pickplace_s1 | 831 | - | not yet | 0% (500) | 0% | - |
+|  |  | sac_long_pickplace_s2 | 290 | - | not yet | - | - | - |
+| Door | 599, 100% | sac_long_door_s0 | 334 | - | not yet | - | - | - |
+|  |  | sac_long_door_s1 | 328 | - | not yet | - | - | - |
+|  |  | sac_long_door_s2 | 328 | - | not yet | - | - | - |
 
